@@ -1,0 +1,10 @@
+<Solution>
+  <Folder Name="/tests/">
+    <Project Path="tests/ShareCircle.IntegrationTests/ShareCircle.IntegrationTests.csproj" />
+    <Project Path="tests/ShareCircle.UnitTests/ShareCircle.UnitTests.csproj" />
+  </Folder>
+  <Project Path="ShareCircle.API/ShareCircle.API.csproj" />
+  <Project Path="ShareCircle.Application/ShareCircle.Application.csproj" />
+  <Project Path="ShareCircle.Domain/ShareCircle.Domain.csproj" />
+  <Project Path="ShareCircle.Infrastructure/ShareCircle.Infrastructure.csproj" />
+</Solution>

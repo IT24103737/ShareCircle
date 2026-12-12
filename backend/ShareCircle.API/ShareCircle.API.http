@@ -1,0 +1,6 @@
+@ShareCircle.API_HostAddress = http://localhost:5273
+
+GET {{ShareCircle.API_HostAddress}}/weatherforecast/
+Accept: application/json
+
+###
