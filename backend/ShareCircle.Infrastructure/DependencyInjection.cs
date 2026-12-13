@@ -1,6 +1,10 @@
+using ShareCircle.Application.Interfaces;
+using ShareCircle.Infrastructure.Services;
+using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using ShareCircle.Infrastructure.Identity;
 using ShareCircle.Infrastructure.Persistence;
 
 namespace ShareCircle.Infrastructure;
@@ -19,6 +23,34 @@ public static class DependencyInjection
         services.AddDbContext<ApplicationDbContext>(options =>
             options.UseNpgsql(connectionString));
 
+        // Register Data Protection services
+        services.AddDataProtection();
+
+        // Configure ASP.NET Core Identity
+        services.AddIdentityCore<ApplicationUser>(options =>
+        {
+            // Password security
+            options.Password.RequiredLength = 8;
+            options.Password.RequireDigit = true;
+            options.Password.RequireLowercase = true;
+            options.Password.RequireUppercase = true;
+            options.Password.RequireNonAlphanumeric = true;
+
+            // Account lockout
+            options.Lockout.DefaultLockoutTimeSpan =
+                TimeSpan.FromMinutes(15);
+
+            options.Lockout.MaxFailedAccessAttempts = 5;
+            options.Lockout.AllowedForNewUsers = true;
+
+            // User settings
+            options.User.RequireUniqueEmail = true;
+        })
+        .AddRoles<IdentityRole<Guid>>()
+        .AddEntityFrameworkStores<ApplicationDbContext>()
+        .AddDefaultTokenProviders();
+// Register application services
+services.AddScoped<IAuthService, AuthService>();
         return services;
     }
 }
