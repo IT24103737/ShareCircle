@@ -1,6 +1,7 @@
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Identity.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore;
+using ShareCircle.Domain.Entities;
 using ShareCircle.Infrastructure.Identity;
 
 namespace ShareCircle.Infrastructure.Persistence;
@@ -13,6 +14,9 @@ public class ApplicationDbContext
         : base(options)
     {
     }
+
+    public DbSet<VerificationChallenge> VerificationChallenges
+        => Set<VerificationChallenge>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
