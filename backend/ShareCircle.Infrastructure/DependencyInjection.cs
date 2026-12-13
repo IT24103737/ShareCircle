@@ -1,3 +1,4 @@
+using ShareCircle.Application.Settings;
 using ShareCircle.Application.Interfaces;
 using ShareCircle.Infrastructure.Services;
 using Microsoft.AspNetCore.Identity;
@@ -51,6 +52,10 @@ public static class DependencyInjection
         .AddDefaultTokenProviders();
 // Register application services
 services.AddScoped<IAuthService, AuthService>();
+services.Configure<OtpSettings>(
+    configuration.GetSection(OtpSettings.SectionName));
+
+services.AddScoped<IOtpService, OtpService>();
         return services;
     }
 }
