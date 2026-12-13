@@ -25,7 +25,13 @@ public class ApplicationUserConfiguration
             .IsRequired()
             .HasDefaultValue(true);
 
+        builder.Property(user => user.PhoneNumber)
+            .HasMaxLength(16);
+
         builder.HasIndex(user => user.NormalizedEmail)
+            .IsUnique();
+
+        builder.HasIndex(user => user.PhoneNumber)
             .IsUnique();
     }
 }

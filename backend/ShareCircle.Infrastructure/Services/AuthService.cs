@@ -25,6 +25,7 @@ public class AuthService : IAuthService
         RegisterRequest request)
     {
         var email = request.Email.Trim();
+        var phoneNumber = request.PhoneNumber.Trim();
 
         // Check whether the email is already registered
         var existingUser = await _userManager.FindByEmailAsync(email);
@@ -35,7 +36,27 @@ public class AuthService : IAuthService
             {
                 Succeeded = false,
                 Message = "Registration failed.",
-                Errors = new[] { "Unable to register with the provided email." }
+                Errors = new[]
+                {
+                    "Unable to register with the provided email."
+                }
+            };
+        }
+
+        // Check whether the phone number is already registered
+        var phoneExists = await _userManager.Users
+            .AnyAsync(user => user.PhoneNumber == phoneNumber);
+
+        if (phoneExists)
+        {
+            return new RegisterResponse
+            {
+                Succeeded = false,
+                Message = "Registration failed.",
+                Errors = new[]
+                {
+                    "Unable to register with the provided phone number."
+                }
             };
         }
 
@@ -47,7 +68,7 @@ public class AuthService : IAuthService
             LastName = request.LastName.Trim(),
             Email = email,
             UserName = email,
-            PhoneNumber = request.PhoneNumber.Trim(),
+            PhoneNumber = phoneNumber,
             EmailConfirmed = false,
             PhoneNumberConfirmed = false,
             CreatedAt = DateTime.UtcNow,
