@@ -39,6 +39,13 @@ jobs:
           --health-timeout 5s
           --health-retries 5
 
+      mailpit:
+        image: axllent/mailpit:v1.27.0
+
+        ports:
+          - 1025:1025
+          - 8025:8025
+
     env:
       ConnectionStrings__TestConnection: "Host=localhost;Port=5432;Database=sharecircle_test;Username=sharecircle_test_user;Password=ci_test_password"
 
@@ -60,6 +67,18 @@ jobs:
 
       - name: Build backend
         run: dotnet build ShareCircle.slnx --configuration Release --no-restore
+
+      - name: Wait for Mailpit
+        run: |
+          for i in {1..30}; do
+            if curl --fail --silent http://localhost:8025/readyz; then
+              echo "Mailpit is ready"
+              exit 0
+            fi
+            sleep 2
+          done
+          echo "Mailpit failed to start"
+          exit 1
 
       - name: Run backend tests
         run: dotnet test ShareCircle.slnx --configuration Release --no-build --verbosity normal
