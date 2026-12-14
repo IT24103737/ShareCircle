@@ -64,7 +64,7 @@ services.AddScoped<
     configuration.GetSection(EmailSettings.SectionName));
 
 services.AddScoped<IEmailService, SmtpEmailService>();
-
+services.AddScoped<ISmsService, DevelopmentSmsService>();
         return services;
     }
 }
