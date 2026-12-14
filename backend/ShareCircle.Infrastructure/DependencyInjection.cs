@@ -56,6 +56,9 @@ services.Configure<OtpSettings>(
     configuration.GetSection(OtpSettings.SectionName));
 
 services.AddScoped<IOtpService, OtpService>();
+services.AddScoped<
+    IVerificationChallengeService,
+    VerificationChallengeService>();
         return services;
     }
 }
