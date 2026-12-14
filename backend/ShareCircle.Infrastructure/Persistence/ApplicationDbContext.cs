@@ -18,6 +18,9 @@ public class ApplicationDbContext
     public DbSet<VerificationChallenge> VerificationChallenges
         => Set<VerificationChallenge>();
 
+        public DbSet<OnboardingSession> OnboardingSessions
+    => Set<OnboardingSession>();
+
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         base.OnModelCreating(modelBuilder);

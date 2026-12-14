@@ -65,6 +65,12 @@ services.AddScoped<
 
 services.AddScoped<IEmailService, SmtpEmailService>();
 services.AddScoped<ISmsService, DevelopmentSmsService>();
+services.Configure<OnboardingSettings>(
+    configuration.GetSection(OnboardingSettings.SectionName));
+
+services.AddScoped<
+    IOnboardingSessionService,
+    OnboardingSessionService>();
         return services;
     }
 }
