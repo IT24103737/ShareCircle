@@ -12,13 +12,16 @@ public class AuthService : IAuthService
 {
     private readonly UserManager<ApplicationUser> _userManager;
     private readonly ApplicationDbContext _context;
+    private readonly IOnboardingSessionService _onboarding;
 
     public AuthService(
         UserManager<ApplicationUser> userManager,
-        ApplicationDbContext context)
+        ApplicationDbContext context,
+        IOnboardingSessionService onboarding)
     {
         _userManager = userManager;
         _context = context;
+        _onboarding = onboarding;
     }
 
     public async Task<RegisterResponse> RegisterAsync(
@@ -27,40 +30,22 @@ public class AuthService : IAuthService
         var email = request.Email.Trim();
         var phoneNumber = request.PhoneNumber.Trim();
 
-        // Check whether the email is already registered
-        var existingUser = await _userManager.FindByEmailAsync(email);
+        var existingUser =
+            await _userManager.FindByEmailAsync(email);
 
         if (existingUser is not null)
         {
-            return new RegisterResponse
-            {
-                Succeeded = false,
-                Message = "Registration failed.",
-                Errors = new[]
-                {
-                    "Unable to register with the provided email."
-                }
-            };
+            return RegistrationFailed();
         }
 
-        // Check whether the phone number is already registered
         var phoneExists = await _userManager.Users
             .AnyAsync(user => user.PhoneNumber == phoneNumber);
 
         if (phoneExists)
         {
-            return new RegisterResponse
-            {
-                Succeeded = false,
-                Message = "Registration failed.",
-                Errors = new[]
-                {
-                    "Unable to register with the provided phone number."
-                }
-            };
+            return RegistrationFailed();
         }
 
-        // Create the user entity
         var user = new ApplicationUser
         {
             Id = Guid.NewGuid(),
@@ -75,63 +60,156 @@ public class AuthService : IAuthService
             IsActive = true
         };
 
-        await using var transaction =
-            await _context.Database.BeginTransactionAsync();
-
-        try
+        await using (var transaction =
+            await _context.Database.BeginTransactionAsync())
         {
-            // Create the user with a securely hashed password
-            var result = await _userManager.CreateAsync(
-                user, request.Password);
-
-            if (!result.Succeeded)
+            try
             {
-                return new RegisterResponse
+                var result = await _userManager.CreateAsync(
+                    user,
+                    request.Password);
+
+                if (!result.Succeeded)
                 {
-                    Succeeded = false,
-                    Message = "Registration failed.",
-                    Errors = result.Errors
-                        .Select(error => error.Description)
-                        .ToArray()
-                };
+                    return new RegisterResponse
+                    {
+                        Succeeded = false,
+                        Message = "Registration failed.",
+                        Errors = result.Errors
+                            .Select(error => error.Description)
+                            .ToArray()
+                    };
+                }
+
+                var roleResult =
+                    await _userManager.AddToRoleAsync(
+                        user,
+                        Roles.User);
+
+                if (!roleResult.Succeeded)
+                {
+                    await transaction.RollbackAsync();
+
+                    return RegistrationFailed();
+                }
+
+                await transaction.CommitAsync();
             }
-
-            // Assign the default User role
-            var roleResult = await _userManager.AddToRoleAsync(
-                user, Roles.User);
-
-            if (!roleResult.Succeeded)
+            catch (DbUpdateException)
             {
                 await transaction.RollbackAsync();
 
-                return new RegisterResponse
-                {
-                    Succeeded = false,
-                    Message = "Unable to complete registration."
-                };
+                _context.ChangeTracker.Clear();
+
+                return RegistrationFailed();
+            }
+        }
+
+        return await CreateOnboardingResponseAsync(user);
+    }
+
+    public async Task<RegisterResponse> ResumeOnboardingAsync(
+        LoginRequest request,
+        CancellationToken cancellationToken = default)
+    {
+        var user = await _userManager.FindByEmailAsync(
+            request.Email.Trim());
+
+        if (user is null || !user.IsActive)
+        {
+            return ResumeFailed();
+        }
+
+        if (await _userManager.IsLockedOutAsync(user))
+        {
+            return ResumeFailed();
+        }
+
+        var passwordValid =
+            await _userManager.CheckPasswordAsync(
+                user,
+                request.Password);
+
+        if (!passwordValid)
+        {
+            if (await _userManager.GetLockoutEnabledAsync(user))
+            {
+                await _userManager.AccessFailedAsync(user);
             }
 
-            await transaction.CommitAsync();
-
-            return new RegisterResponse
-            {
-                Succeeded = true,
-                Message = "Registration successful. Please verify your email and phone number.",
-                UserId = user.Id,
-                Email = user.Email,
-                EmailVerificationRequired = true,
-                PhoneVerificationRequired = true
-            };
+            return ResumeFailed();
         }
-        catch (DbUpdateException)
+
+        if (user.EmailConfirmed &&
+            user.PhoneNumberConfirmed)
         {
-            await transaction.RollbackAsync();
-
-            return new RegisterResponse
-            {
-                Succeeded = false,
-                Message = "Unable to complete registration."
-            };
+            return ResumeFailed();
         }
+
+        var resetResult =
+            await _userManager.ResetAccessFailedCountAsync(user);
+
+        if (!resetResult.Succeeded)
+        {
+            return ResumeFailed();
+        }
+
+        return await CreateOnboardingResponseAsync(
+            user,
+            cancellationToken);
+    }
+
+    private async Task<RegisterResponse>
+        CreateOnboardingResponseAsync(
+            ApplicationUser user,
+            CancellationToken cancellationToken = default)
+    {
+        var response = new RegisterResponse
+        {
+            Succeeded = true,
+            Message = "Please complete account verification.",
+            UserId = user.Id,
+            Email = user.Email,
+            EmailVerificationRequired = !user.EmailConfirmed,
+            PhoneVerificationRequired = !user.PhoneNumberConfirmed
+        };
+
+        try
+        {
+            var session = await _onboarding.CreateAsync(
+                user.Id,
+                cancellationToken);
+
+            response.OnboardingToken = session.Token;
+            response.OnboardingExpiresAt = session.ExpiresAt;
+        }
+        catch (Exception exception) when (
+            exception is DbUpdateException ||
+            exception is Npgsql.PostgresException ||
+            exception is InvalidOperationException)
+        {
+            response.Message =
+                "Account exists. Please resume verification using your credentials.";
+        }
+
+        return response;
+    }
+
+    private static RegisterResponse RegistrationFailed()
+    {
+        return new RegisterResponse
+        {
+            Succeeded = false,
+            Message = "Unable to complete registration."
+        };
+    }
+
+    private static RegisterResponse ResumeFailed()
+    {
+        return new RegisterResponse
+        {
+            Succeeded = false,
+            Message = "Unable to resume account verification."
+        };
     }
 }

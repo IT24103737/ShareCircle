@@ -14,6 +14,10 @@ public class RegisterResponse
 
     public bool PhoneVerificationRequired { get; set; }
 
+    public string? OnboardingToken { get; set; }
+
+    public DateTime? OnboardingExpiresAt { get; set; }
+
     public IEnumerable<string> Errors { get; set; }
         = Array.Empty<string>();
 }

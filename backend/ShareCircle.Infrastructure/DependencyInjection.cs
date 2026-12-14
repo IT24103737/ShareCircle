@@ -71,6 +71,9 @@ services.Configure<OnboardingSettings>(
 services.AddScoped<
     IOnboardingSessionService,
     OnboardingSessionService>();
+    services.AddScoped<
+    IAccountVerificationService,
+    AccountVerificationService>();
         return services;
     }
 }
