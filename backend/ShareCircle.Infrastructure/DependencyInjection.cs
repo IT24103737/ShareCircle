@@ -56,9 +56,15 @@ services.Configure<OtpSettings>(
     configuration.GetSection(OtpSettings.SectionName));
 
 services.AddScoped<IOtpService, OtpService>();
+
 services.AddScoped<
     IVerificationChallengeService,
     VerificationChallengeService>();
+    services.Configure<EmailSettings>(
+    configuration.GetSection(EmailSettings.SectionName));
+
+services.AddScoped<IEmailService, SmtpEmailService>();
+
         return services;
     }
 }
