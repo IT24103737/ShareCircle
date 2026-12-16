@@ -29,22 +29,20 @@ Optional features must not delay the core application.
 - [x] Frontend testing environment
 - [x] PostgreSQL Docker configuration
 - [x] Save project documentation
-- [ ] Initial Git commit and push
+- [x] Initial Git commit and push
 
 ## Day 2 - Authentication and User Management
 
-- [ ] Configure Entity Framework Core
-- [ ] Configure PostgreSQL connectivity
-- [ ] Implement ASP.NET Core Identity
-- [ ] Create database migrations
-- [ ] Implement registration
-- [ ] Implement login
-- [ ] Implement JWT authentication
-- [ ] Implement refresh tokens
-- [ ] Configure role-based authorization
-- [ ] Implement user profiles
-- [ ] Create login and registration interfaces
-- [ ] Implement authentication tests
+- [x] Configure Entity Framework Core and PostgreSQL connectivity
+- [x] Implement ASP.NET Core Identity and database migrations
+- [x] Implement registration and email and phone verification
+- [x] Implement login and JWT bearer authentication
+- [x] Implement refresh-token rotation, reuse detection, and logout
+- [x] Implement password recovery with session revocation
+- [x] Configure role-based authorization and a current-user profile endpoint
+- [x] Build the authentication interfaces and protected routes
+- [x] Add authentication tests and update the [authentication documentation](authentication.md)
+- [ ] Complete review and integrate `feature/authentication` into `develop`
 
 ## Day 3 - Item Management and Discovery
 
@@ -56,6 +54,7 @@ Optional features must not delay the core application.
 - [ ] Implement pagination
 - [ ] Create marketplace interface
 - [ ] Create item details interface
+- [ ] Implement public user profiles
 - [ ] Implement item management tests
 
 ## Day 4 - Core Sharing Workflows

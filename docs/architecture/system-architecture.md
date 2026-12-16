@@ -120,10 +120,4 @@ flowchart TD
 
 ## Current Status
 
-The Clean Architecture solution and project references
-have been created and successfully built.
-
-The React frontend and PostgreSQL container are operational.
-
-Application services, persistence and authentication
-are not implemented yet.
+The authentication module connects the React frontend to ASP.NET Core Identity and PostgreSQL. It manages onboarding, contact verification, JWT access tokens, rotating refresh tokens, password recovery, and protected user and administrator routes. See the [authentication guide](../authentication.md) for the session model, local setup, and deployment checks.
