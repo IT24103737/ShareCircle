@@ -120,10 +120,7 @@ public class AuthService : IAuthService
         if (user?.Email is null ||
             !(await _userManager.ResetAccessFailedCountAsync(user)).Succeeded)
         {
-            return new LoginResponse
-            {
-                Message = "Invalid email or password."
-            };
+            return LoginFailed();
         }
 
         if (!user.EmailConfirmed || !user.PhoneNumberConfirmed)
@@ -136,8 +133,18 @@ public class AuthService : IAuthService
             };
         }
 
-        var roles = await _userManager.GetRolesAsync(user);
-        var tokens = await _refreshSessions.CreateAsync(user.Id, user.Email, roles, cancellationToken);
+        await using var transaction = await _context.Database.BeginTransactionAsync(cancellationToken);
+        var currentUser = await _context.LockUserAsync(user.Id, cancellationToken);
+        if (currentUser?.Email is null || !currentUser.IsActive ||
+            !currentUser.EmailConfirmed || !currentUser.PhoneNumberConfirmed ||
+            currentUser.SecurityStamp != user.SecurityStamp)
+        {
+            return LoginFailed();
+        }
+
+        var roles = await _userManager.GetRolesAsync(currentUser);
+        var tokens = await _refreshSessions.CreateAsync(currentUser.Id, currentUser.Email, roles, cancellationToken);
+        await transaction.CommitAsync(cancellationToken);
 
         return new LoginResponse
         {
@@ -226,6 +233,7 @@ public class AuthService : IAuthService
         {
             var session = await _onboarding.CreateAsync(
                 user.Id,
+                user.SecurityStamp,
                 cancellationToken);
 
             response.OnboardingToken = session.Token;
@@ -260,4 +268,6 @@ public class AuthService : IAuthService
             Message = "Unable to resume account verification."
         };
     }
+
+    private static LoginResponse LoginFailed() => new() { Message = "Invalid email or password." };
 }

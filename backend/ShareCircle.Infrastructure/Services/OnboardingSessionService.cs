@@ -32,6 +32,7 @@ public class OnboardingSessionService : IOnboardingSessionService
 
     public async Task<OnboardingSessionResult> CreateAsync(
         Guid userId,
+        string? expectedSecurityStamp,
         CancellationToken cancellationToken = default)
     {
         await using var transaction =
@@ -41,12 +42,10 @@ public class OnboardingSessionService : IOnboardingSessionService
 
         var now = DateTime.UtcNow;
 
-        var user = await _context.Users
-            .SingleOrDefaultAsync(
-                user => user.Id == userId,
-                cancellationToken);
+        var user = await _context.LockUserAsync(userId, cancellationToken);
 
         if (user is null || !user.IsActive ||
+            user.SecurityStamp != expectedSecurityStamp ||
             (user.EmailConfirmed && user.PhoneNumberConfirmed))
         {
             throw new InvalidOperationException(

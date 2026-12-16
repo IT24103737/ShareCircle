@@ -4,6 +4,34 @@ namespace ShareCircle.Application.Templates;
 
 public static class EmailTemplates
 {
+    public static string PasswordRecovery(string firstName, string code, int expirationMinutes)
+    {
+        var safeName = WebUtility.HtmlEncode(firstName);
+        var safeCode = WebUtility.HtmlEncode(code);
+
+        return $"""
+            <!DOCTYPE html>
+            <html lang="en">
+            <head>
+                <meta charset="UTF-8">
+                <meta name="viewport" content="width=device-width, initial-scale=1.0">
+                <title>Reset your ShareCircle password</title>
+            </head>
+            <body style="margin:0;padding:24px;background:#f1f5f9;font-family:Arial,sans-serif;color:#0f172a;">
+                <div style="max-width:520px;margin:auto;padding:24px;background:#ffffff;border-radius:12px;">
+                    <h1 style="color:#047857;">ShareCircle</h1>
+                    <h2>Reset your password</h2>
+                    <p>Hi {safeName},</p>
+                    <p>Use this one-time code to reset your ShareCircle password.</p>
+                    <p style="padding:16px;background:#ecfdf5;word-break:break-all;"><code>{safeCode}</code></p>
+                    <p>The code expires in {expirationMinutes} minutes. Keep it private.</p>
+                    <p>If you did not request a password reset, you can ignore this email.</p>
+                </div>
+            </body>
+            </html>
+            """;
+    }
+
     public static string EmailVerification(
         string firstName,
         string code,

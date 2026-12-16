@@ -84,7 +84,7 @@ public class OnboardingSessionServiceTests
         {
             var service = CreateService(context);
 
-            var result = await service.CreateAsync(user.Id);
+            var result = await service.CreateAsync(user.Id, user.SecurityStamp);
 
             Assert.Equal(64, result.Token.Length);
             Assert.True(result.ExpiresAt > DateTime.UtcNow);
@@ -112,7 +112,7 @@ public class OnboardingSessionServiceTests
         {
             var service = CreateService(context);
 
-            var session = await service.CreateAsync(user.Id);
+            var session = await service.CreateAsync(user.Id, user.SecurityStamp);
 
             var result = await service.ValidateAsync(session.Token);
 
@@ -147,7 +147,7 @@ public class OnboardingSessionServiceTests
         {
             var service = CreateService(context);
 
-            var result = await service.CreateAsync(user.Id);
+            var result = await service.CreateAsync(user.Id, user.SecurityStamp);
 
             var session = await context.OnboardingSessions
                 .SingleAsync(item => item.UserId == user.Id);
@@ -178,7 +178,7 @@ public class OnboardingSessionServiceTests
         {
             var service = CreateService(context);
 
-            var session = await service.CreateAsync(user.Id);
+            var session = await service.CreateAsync(user.Id, user.SecurityStamp);
 
             await service.RevokeAsync(session.Token);
 
@@ -203,8 +203,8 @@ public class OnboardingSessionServiceTests
         {
             var service = CreateService(context);
 
-            var firstSession = await service.CreateAsync(user.Id);
-            var secondSession = await service.CreateAsync(user.Id);
+            var firstSession = await service.CreateAsync(user.Id, user.SecurityStamp);
+            var secondSession = await service.CreateAsync(user.Id, user.SecurityStamp);
 
             Assert.NotEqual(
                 firstSession.Token,
@@ -236,7 +236,7 @@ public class OnboardingSessionServiceTests
             var service = CreateService(context);
 
             await Assert.ThrowsAsync<InvalidOperationException>(
-                () => service.CreateAsync(user.Id));
+                () => service.CreateAsync(user.Id, user.SecurityStamp));
         }
         finally
         {
@@ -257,7 +257,7 @@ public class OnboardingSessionServiceTests
             var service = CreateService(context);
 
             await Assert.ThrowsAsync<InvalidOperationException>(
-                () => service.CreateAsync(user.Id));
+                () => service.CreateAsync(user.Id, user.SecurityStamp));
         }
         finally
         {
@@ -276,7 +276,7 @@ public class OnboardingSessionServiceTests
         {
             var service = CreateService(context);
 
-            var session = await service.CreateAsync(user.Id);
+            var session = await service.CreateAsync(user.Id, user.SecurityStamp);
 
             user.EmailConfirmed = true;
             user.PhoneNumberConfirmed = true;

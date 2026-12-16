@@ -63,10 +63,16 @@ public static class DependencyInjection
 
             // User settings
             options.User.RequireUniqueEmail = true;
+            options.Tokens.PasswordResetTokenProvider = PasswordRecoveryTokenOptions.ProviderName;
         })
         .AddRoles<IdentityRole<Guid>>()
         .AddEntityFrameworkStores<ApplicationDbContext>()
-        .AddDefaultTokenProviders();
+        .AddDefaultTokenProviders()
+        .AddTokenProvider<PasswordRecoveryTokenProvider>(PasswordRecoveryTokenOptions.ProviderName);
+
+        services.AddSingleton<PasswordRecoveryEmailQueue>();
+        services.AddHostedService<PasswordRecoveryEmailWorker>();
+        services.AddScoped<IPasswordRecoveryService, PasswordRecoveryService>();
 // Register application services
 services.AddScoped<IAuthService, AuthService>();
 services.Configure<OtpSettings>(

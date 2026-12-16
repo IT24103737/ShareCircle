@@ -25,6 +25,16 @@ public class ApplicationDbContext
 
     public DbSet<RefreshToken> RefreshTokens => Set<RefreshToken>();
 
+    // Call within a transaction to serialize session issuance with password changes.
+    internal async Task<ApplicationUser?> LockUserAsync(Guid userId, CancellationToken cancellationToken)
+    {
+        var users = await Users
+            .FromSql($"""SELECT * FROM "AspNetUsers" WHERE "Id" = {userId} FOR UPDATE""")
+            .AsNoTracking()
+            .ToListAsync(cancellationToken);
+        return users.SingleOrDefault();
+    }
+
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         base.OnModelCreating(modelBuilder);

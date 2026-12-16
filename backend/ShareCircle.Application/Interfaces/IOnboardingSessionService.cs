@@ -6,6 +6,7 @@ public interface IOnboardingSessionService
 {
     Task<OnboardingSessionResult> CreateAsync(
         Guid userId,
+        string? expectedSecurityStamp,
         CancellationToken cancellationToken = default);
 
     Task<Guid?> ValidateAsync(
