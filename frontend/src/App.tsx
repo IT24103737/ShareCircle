@@ -5,12 +5,17 @@ import { RegisterPage } from './auth/RegisterPage'
 import { ForgotPasswordPage, ResetPasswordPage } from './auth/RecoveryPages'
 import { VerificationRoute } from './auth/VerificationPage'
 import { AccountLayout, AdminRoute, DashboardPage, GuestRoute, HomePage, NotFoundPage, ProtectedRoute } from './components/SitePages'
+import { DiscoveryPage, ListingDetailPage, ListingEditorPage, MyListingsPage, WishlistPage } from './items/ItemPages'
+import { EditPublicProfilePage, PublicProfilePage } from './profiles/ProfilePages'
 
 export default function App() {
   return (
     <AuthProvider>
       <Routes>
         <Route path="/" element={<HomePage />} />
+        <Route path="/listings" element={<DiscoveryPage />} />
+        <Route path="/listings/:id" element={<ListingDetailPage />} />
+        <Route path="/members/:id" element={<PublicProfilePage />} />
         <Route element={<GuestRoute />}>
           <Route path="/login" element={<LoginPage />} />
           <Route path="/register" element={<RegisterPage />} />
@@ -20,6 +25,11 @@ export default function App() {
           <Route path="/reset-password" element={<ResetPasswordPage />} />
         </Route>
         <Route element={<ProtectedRoute />}>
+          <Route path="/listings/new" element={<ListingEditorPage mode="create" />} />
+          <Route path="/listings/mine" element={<MyListingsPage />} />
+          <Route path="/wishlist" element={<WishlistPage />} />
+          <Route path="/profile/edit" element={<EditPublicProfilePage />} />
+          <Route path="/listings/:id/edit" element={<ListingEditorPage mode="edit" />} />
           <Route element={<AccountLayout />}>
             <Route path="/dashboard" element={<DashboardPage />} />
             <Route path="/admin" element={<AdminRoute />} />

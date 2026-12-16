@@ -40,6 +40,8 @@ public static class DependencyInjection
             .ValidateOnStart();
         services.AddSingleton<IJwtTokenService, JwtTokenService>();
         services.AddScoped<IRefreshSessionService, RefreshSessionService>();
+        services.AddScoped<IItemCatalogService, ItemCatalogService>();
+        services.AddScoped<IPublicProfileService, PublicProfileService>();
 
         // Register Data Protection services
         services.AddDataProtection();

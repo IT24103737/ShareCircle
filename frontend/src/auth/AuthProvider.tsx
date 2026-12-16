@@ -140,6 +140,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     <AuthContext.Provider value={{
       status: session.status,
       profile: session.status === 'authenticated' ? session.profile : null,
+      accessToken: session.status === 'authenticated' ? session.accessToken : null,
       sessionNotice: session.status === 'anonymous' ? session.notice : undefined,
       onboarding,
       onboardingEnd,

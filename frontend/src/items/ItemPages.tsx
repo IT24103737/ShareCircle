@@ -1,0 +1,362 @@
+import { ArrowLeft, ArrowRight, Heart, MapPin, PackageOpen, Plus } from 'lucide-react'
+import { useEffect, useState } from 'react'
+import type { FormEvent, ReactNode } from 'react'
+import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
+import { readAuthError } from '../auth/api'
+import { useAuth } from '../auth/session'
+import { Brand, FormMessages } from '../components/AuthLayout'
+import {
+  archiveListing, createListing, getCategories, getListing, getListings, getMyListings, getWishlist,
+  isWishlisted, listingPhotoUrl, removeFromWishlist, removeListingPhoto, saveToWishlist, updateListing, uploadListingPhoto,
+} from './api'
+import type { Category, ItemCondition, Listing, ListingInput, ListingPage, ListingType } from './api'
+import { prepareListingPhoto } from './photo'
+import './items.css'
+
+const listingTypes: ListingType[] = ['Borrow', 'Donate', 'Exchange']
+const conditions: ItemCondition[] = ['New', 'LikeNew', 'Good', 'Fair', 'Poor']
+
+function label(value: string) {
+  return value === 'LikeNew' ? 'Like new' : value
+}
+
+function ItemHeader() {
+  const { status } = useAuth()
+  return <header className="site-header">
+    <Brand />
+    <nav className="header-actions" aria-label="Main navigation">
+      <Link className="header-link" to="/listings">Browse</Link>
+      {status === 'authenticated' ? <><Link className="header-link" to="/listings/mine">My listings</Link><Link className="header-link" to="/wishlist">Wishlist</Link></> : <Link className="header-link" to="/login">Log in</Link>}
+    </nav>
+  </header>
+}
+
+export function ItemShell({ children }: { children: ReactNode }) {
+  return <div className="page"><ItemHeader /><main className="items-layout">{children}</main></div>
+}
+
+export function ListingCard({ listing, owner = false }: { listing: Listing; owner?: boolean }) {
+  return <article className="listing-card">
+    <div className="listing-card-mark" aria-hidden="true">{listing.hasPhoto ? <img src={listingPhotoUrl(listing)} alt="" loading="lazy" /> : <PackageOpen size={31} />}</div>
+    <div className="listing-card-body">
+      <div className="listing-meta"><span className="listing-pill">{listing.listingType}</span><span>{listing.categoryName}</span></div>
+      <h2>{listing.status === 'Archived' ? listing.title : <Link to={`/listings/${listing.id}`}>{listing.title}</Link>}</h2>
+      <p className="listing-excerpt">{listing.description}</p>
+      <div className="listing-card-foot"><span><MapPin size={15} aria-hidden="true" /> {listing.city}</span><span>{label(listing.condition)}</span></div>
+      {!owner && <Link className="text-link listing-member-link" to={`/members/${listing.ownerId}`}>View member profile <ArrowRight size={14} aria-hidden="true" /></Link>}
+      {owner && <div className="listing-owner-actions"><span>{listing.status}</span>{listing.status !== 'Archived' && <Link className="text-link" to={`/listings/${listing.id}/edit`}>Edit listing <ArrowRight size={15} aria-hidden="true" /></Link>}</div>}
+    </div>
+  </article>
+}
+
+export function PageNav({ current, total, pageSize, href }: { current: number; total: number; pageSize: number; href: (page: number) => string }) {
+  const pages = Math.ceil(total / pageSize)
+  if (pages <= 1) return null
+  return <nav aria-label="Listing pages" className="listing-pages">
+    {current > 1 && <Link className="button button-outline" to={href(current - 1)}>Previous</Link>}
+    <span>Page {current} of {pages}</span>
+    {current < pages && <Link className="button button-outline" to={href(current + 1)}>Next</Link>}
+  </nav>
+}
+
+function pageFrom(search: URLSearchParams) {
+  const page = Number(search.get('page') ?? 1)
+  return Number.isSafeInteger(page) && page > 0 ? page : 1
+}
+
+export function DiscoveryPage() {
+  const [searchParams] = useSearchParams()
+  const navigate = useNavigate()
+  const query = searchParams.toString()
+  const [categories, setCategories] = useState<Category[]>([])
+  const [result, setResult] = useState<ListingPage | null>(null)
+  const [error, setError] = useState('')
+
+  useEffect(() => {
+    let active = true
+    void getCategories().then((items) => { if (active) setCategories(items) }, () => { if (active) setError('Categories could not be loaded.') })
+    return () => { active = false }
+  }, [])
+
+  useEffect(() => {
+    let active = true
+    void getListings(new URLSearchParams(query)).then(
+      (page) => { if (active) { setResult(page); setError('') } },
+      () => { if (active) { setResult(null); setError('Listings could not be loaded. Please try again.') } },
+    )
+    return () => { active = false }
+  }, [query])
+
+  function submit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    const values = new FormData(event.currentTarget)
+    const next = new URLSearchParams()
+    for (const key of ['search', 'categoryId', 'listingType', 'city', 'isAvailable']) {
+      const value = String(values.get(key) ?? '').trim()
+      if (value) next.set(key, value)
+    }
+    navigate(`/listings${next.size ? `?${next}` : ''}`)
+  }
+
+  function pageHref(page: number) {
+    const next = new URLSearchParams(query)
+    next.set('page', String(page))
+    return `/listings?${next}`
+  }
+
+  return <ItemShell>
+    <div className="items-heading"><div><p className="eyebrow">Explore the community</p><h1>Find something to share.</h1><p>Browse items to borrow, receive, or exchange. Sign in when you’re ready to list an item.</p></div><Link className="button button-primary" to="/listings/new"><Plus size={18} aria-hidden="true" /> List an item</Link></div>
+    <form className="listing-filters" onSubmit={submit} key={query} aria-label="Filter listings">
+      <div className="field"><label htmlFor="item-search">Search</label><input id="item-search" name="search" defaultValue={searchParams.get('search') ?? ''} maxLength={100} placeholder="What are you looking for?" /></div>
+      <div className="field"><label htmlFor="item-category">Category</label><select id="item-category" name="categoryId" key={`${query}-${categories.length}`} defaultValue={searchParams.get('categoryId') ?? ''}><option value="">All categories</option>{categories.map((category) => <option key={category.id} value={category.id}>{category.name}</option>)}</select></div>
+      <div className="field"><label htmlFor="item-type">Listing type</label><select id="item-type" name="listingType" defaultValue={searchParams.get('listingType') ?? ''}><option value="">All types</option>{listingTypes.map((type) => <option key={type} value={type}>{type}</option>)}</select></div>
+      <div className="field"><label htmlFor="item-city">City</label><input id="item-city" name="city" defaultValue={searchParams.get('city') ?? ''} maxLength={100} placeholder="Any city" /></div>
+      <div className="field"><label htmlFor="item-availability">Availability</label><select id="item-availability" name="isAvailable" defaultValue={searchParams.get('isAvailable') ?? ''}><option value="">Any</option><option value="true">Available</option><option value="false">Unavailable</option></select></div>
+      <button className="button button-primary" type="submit">Apply filters</button>
+    </form>
+    {error && <FormMessages errors={[error]} />}
+    {!error && !result && <p role="status">Loading listings…</p>}
+    {result && <>
+      <p className="listing-count">{result.totalCount} {result.totalCount === 1 ? 'listing' : 'listings'} found</p>
+      {result.items.length ? <div className="listing-grid">{result.items.map((item) => <ListingCard key={item.id} listing={item} />)}</div> : <div className="listing-empty"><PackageOpen size={38} aria-hidden="true" /><h2>No listings found</h2><p>Try a different search or clear the filters.</p><Link className="text-link" to="/listings">Clear filters</Link></div>}
+      <PageNav current={result.page} total={result.totalCount} pageSize={result.pageSize} href={pageHref} />
+    </>}
+  </ItemShell>
+}
+
+export function ListingDetailPage() {
+  const { id } = useParams()
+  const { accessToken, profile, status } = useAuth()
+  const [listing, setListing] = useState<Listing | null>(null)
+  const [error, setError] = useState('')
+  const [saved, setSaved] = useState<boolean | null>(null)
+  const [saving, setSaving] = useState(false)
+
+  useEffect(() => {
+    let active = true
+    if (id) void getListing(id).then(
+      (item) => { if (active) setListing(item) },
+      () => { if (active) setError('This listing is unavailable.') },
+    )
+    return () => { active = false }
+  }, [id])
+
+  useEffect(() => {
+    let active = true
+    if (id && accessToken && listing?.ownerId !== profile?.userId) {
+      void isWishlisted(accessToken, id).then(
+        (value) => { if (active) setSaved(value) },
+        () => { if (active) setSaved(null) },
+      )
+    }
+    return () => { active = false }
+  }, [accessToken, id, listing?.ownerId, profile?.userId])
+
+  async function toggleWishlist() {
+    if (!accessToken || !id || saved === null) return
+    setSaving(true)
+    setError('')
+    try {
+      if (saved) await removeFromWishlist(accessToken, id)
+      else await saveToWishlist(accessToken, id)
+      setSaved(!saved)
+    } catch (cause) {
+      setError(readAuthError(cause, 'Could not update your wishlist.').messages.join(' '))
+    } finally {
+      setSaving(false)
+    }
+  }
+
+  return <ItemShell>
+    <Link className="text-link" to="/listings"><ArrowLeft size={16} aria-hidden="true" /> Back to listings</Link>
+    {error && <FormMessages errors={[error]} />}
+    {!error && !listing && <p role="status">Loading listing…</p>}
+    {listing && <article className="listing-detail">
+      <div className="listing-detail-mark" aria-hidden="true">{listing.hasPhoto ? <img src={listingPhotoUrl(listing)} alt="" /> : <PackageOpen size={60} />}</div>
+      <div><div className="listing-meta"><span className="listing-pill">{listing.listingType}</span><span>{listing.categoryName}</span></div><h1>{listing.title}</h1><p className="listing-lead">{listing.description}</p><dl className="listing-facts"><div><dt>Condition</dt><dd>{label(listing.condition)}</dd></div><div><dt>Availability</dt><dd>{listing.status}</dd></div><div><dt>City</dt><dd>{listing.city}</dd></div><div><dt>Member</dt><dd><Link className="text-link" to={`/members/${listing.ownerId}`}>View public profile</Link></dd></div></dl>
+        {profile?.userId === listing.ownerId ? <Link className="button button-primary" to={`/listings/${listing.id}/edit`}>Edit your listing</Link> : status === 'authenticated' ? <button className="button button-outline" type="button" onClick={() => { void toggleWishlist() }} disabled={saving || saved === null}><Heart size={17} fill={saved ? 'currentColor' : 'none'} aria-hidden="true" /> {saved ? 'Remove from wishlist' : 'Save to wishlist'}</button> : <Link className="button button-outline" to="/login" state={{ from: `/listings/${listing.id}` }}>Log in to save</Link>}
+      </div>
+    </article>}
+  </ItemShell>
+}
+
+export function WishlistPage() {
+  const { accessToken } = useAuth()
+  const [searchParams] = useSearchParams()
+  const page = pageFrom(searchParams)
+  const [result, setResult] = useState<ListingPage | null>(null)
+  const [error, setError] = useState('')
+
+  useEffect(() => {
+    let active = true
+    if (accessToken) void getWishlist(accessToken, page).then(
+      (items) => { if (active) { setResult(items); setError('') } },
+      (cause) => { if (active) { setResult(null); setError(readAuthError(cause, 'Your wishlist could not be loaded.').messages.join(' ')) } },
+    )
+    return () => { active = false }
+  }, [accessToken, page])
+
+  return <ItemShell>
+    <div className="items-heading"><div><p className="eyebrow">Keep track of discoveries</p><h1>My wishlist</h1><p>Items you save while browsing appear here.</p></div><Link className="button button-outline" to="/listings">Browse listings</Link></div>
+    {error && <FormMessages errors={[error]} />}
+    {!error && !result && <p role="status">Loading your wishlist…</p>}
+    {result && (result.items.length ? <div className="listing-grid">{result.items.map((item) => <ListingCard key={item.id} listing={item} />)}</div> : <div className="listing-empty"><Heart size={38} aria-hidden="true" /><h2>Nothing saved yet</h2><p>Browse listings and tap Save to wishlist on an item you like.</p></div>)}
+    {result && <PageNav current={result.page} total={result.totalCount} pageSize={result.pageSize} href={(next) => `/wishlist?page=${next}`} />}
+  </ItemShell>
+}
+
+export function MyListingsPage() {
+  const { accessToken } = useAuth()
+  const [searchParams] = useSearchParams()
+  const page = pageFrom(searchParams)
+  const [result, setResult] = useState<ListingPage | null>(null)
+  const [error, setError] = useState('')
+  const [archiving, setArchiving] = useState<string | null>(null)
+
+  useEffect(() => {
+    let active = true
+    if (accessToken) void getMyListings(accessToken, page).then(
+      (items) => { if (active) { setResult(items); setError('') } },
+      (cause) => { if (active) { setResult(null); setError(readAuthError(cause, 'Your listings could not be loaded.').messages.join(' ')) } },
+    )
+    return () => { active = false }
+  }, [accessToken, page])
+
+  async function archive(item: Listing) {
+    if (!accessToken || !window.confirm(`Archive “${item.title}”? It will disappear from public browsing.`)) return
+    setArchiving(item.id)
+    setError('')
+    try {
+      await archiveListing(accessToken, item.id)
+      setResult(await getMyListings(accessToken, page))
+    } catch (cause) {
+      setError(readAuthError(cause, 'Could not archive this listing.').messages.join(' '))
+    } finally {
+      setArchiving(null)
+    }
+  }
+
+  return <ItemShell>
+    <div className="items-heading"><div><p className="eyebrow">Your contributions</p><h1>My listings</h1><p>Manage the things you’re sharing with your community.</p></div><Link className="button button-primary" to="/listings/new"><Plus size={18} aria-hidden="true" /> List an item</Link></div>
+    {error && <FormMessages errors={[error]} />}
+    {!error && !result && <p role="status">Loading your listings…</p>}
+    {result && (result.items.length ? <div className="listing-grid">{result.items.map((item) => <div key={item.id}><ListingCard listing={item} owner />{item.status !== 'Archived' && <button className="archive-button" disabled={archiving === item.id} onClick={() => { void archive(item) }} type="button">{archiving === item.id ? 'Archiving…' : `Archive ${item.title}`}</button>}</div>)}</div> : <div className="listing-empty"><PackageOpen size={38} aria-hidden="true" /><h2>No listings yet</h2><p>Your listings will appear here after you create one.</p></div>)}
+    {result && <PageNav current={result.page} total={result.totalCount} pageSize={result.pageSize} href={(next) => `/listings/mine?page=${next}`} />}
+  </ItemShell>
+}
+
+export function ListingEditorPage({ mode }: { mode: 'create' | 'edit' }) {
+  const { id } = useParams()
+  const { accessToken, profile } = useAuth()
+  const navigate = useNavigate()
+  const [categories, setCategories] = useState<Category[]>([])
+  const [listing, setListing] = useState<Listing | null>(null)
+  const [loading, setLoading] = useState(true)
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState('')
+  const [photoBusy, setPhotoBusy] = useState(false)
+  const [photoNotice, setPhotoNotice] = useState('')
+
+  useEffect(() => {
+    let active = true
+    const tasks: [Promise<Category[]>, Promise<Listing | null>] = [getCategories(), mode === 'edit' && id ? getListing(id) : Promise.resolve(null)]
+    void Promise.all(tasks).then(([items, current]) => {
+      if (!active) return
+      setCategories(items)
+      setListing(current)
+      if (mode === 'edit' && (!current || current.ownerId !== profile?.userId)) setError('You cannot edit this listing.')
+      setLoading(false)
+    }, (cause) => {
+      if (active) { setError(readAuthError(cause, 'The listing form could not be loaded.').messages.join(' ')); setLoading(false) }
+    })
+    return () => { active = false }
+  }, [id, mode, profile?.userId])
+
+  async function submit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    if (!accessToken) return
+    const values = new FormData(event.currentTarget)
+    const input: ListingInput = {
+      categoryId: String(values.get('categoryId') ?? ''),
+      title: String(values.get('title') ?? '').trim(),
+      description: String(values.get('description') ?? '').trim(),
+      condition: String(values.get('condition')) as ItemCondition,
+      listingType: String(values.get('listingType')) as ListingType,
+      city: String(values.get('city') ?? '').trim(),
+      isAvailable: values.get('isAvailable') === 'true',
+    }
+    setBusy(true)
+    setError('')
+    try {
+      const saved = mode === 'edit' && id ? await updateListing(accessToken, id, input) : await createListing(accessToken, input)
+      navigate(`/listings/${saved.id}`)
+    } catch (cause) {
+      setError(readAuthError(cause, 'The listing could not be saved.').messages.join(' '))
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  async function uploadPhoto(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    if (!accessToken || !id) return
+    const file = (event.currentTarget.elements.namedItem('photo') as HTMLInputElement | null)?.files?.[0]
+    if (!file || file.size === 0) {
+      setError('Choose a photo before uploading.')
+      return
+    }
+    setPhotoBusy(true)
+    setError('')
+    setPhotoNotice('')
+    try {
+      await uploadListingPhoto(accessToken, id, await prepareListingPhoto(file))
+      setListing(await getListing(id))
+      setPhotoNotice('Photo saved. It is now visible on your public listing.')
+    } catch (cause) {
+      setError(cause instanceof Error && !(cause as { response?: unknown }).response
+        ? cause.message : readAuthError(cause, 'The photo could not be saved.').messages.join(' '))
+    } finally {
+      setPhotoBusy(false)
+    }
+  }
+
+  async function removePhoto() {
+    if (!accessToken || !id) return
+    setPhotoBusy(true)
+    setError('')
+    setPhotoNotice('')
+    try {
+      await removeListingPhoto(accessToken, id)
+      setListing(await getListing(id))
+      setPhotoNotice('Photo removed.')
+    } catch (cause) {
+      setError(readAuthError(cause, 'The photo could not be removed.').messages.join(' '))
+    } finally {
+      setPhotoBusy(false)
+    }
+  }
+
+  return <ItemShell>
+    <Link className="text-link" to="/listings/mine"><ArrowLeft size={16} aria-hidden="true" /> My listings</Link>
+    <div className="items-heading"><div><p className="eyebrow">Share with your community</p><h1>{mode === 'edit' ? 'Edit listing' : 'List an item'}</h1><p>Add clear details so neighbors know what you’re offering.</p></div></div>
+    {error && <FormMessages errors={[error]} />}
+    {photoNotice && <FormMessages notice={photoNotice} />}
+    {loading && <p role="status">Loading listing form…</p>}
+    {!loading && !(mode === 'edit' && (!listing || listing.ownerId !== profile?.userId)) && <form className="listing-editor" onSubmit={submit} key={listing?.id ?? 'new'}>
+      <div className="field"><label htmlFor="listing-title">Title</label><input id="listing-title" name="title" required maxLength={120} defaultValue={listing?.title ?? ''} placeholder="e.g. Cordless drill" /></div>
+      <div className="field"><label htmlFor="listing-description">Description</label><textarea id="listing-description" name="description" required maxLength={2000} rows={5} defaultValue={listing?.description ?? ''} placeholder="Describe the item and any important details." /></div>
+      <div className="listing-form-row"><div className="field"><label htmlFor="listing-category">Category</label><select id="listing-category" name="categoryId" required defaultValue={listing?.categoryId ?? ''}><option value="" disabled>Select a category</option>{categories.map((category) => <option key={category.id} value={category.id}>{category.name}</option>)}</select></div><div className="field"><label htmlFor="listing-type">Listing type</label><select id="listing-type" name="listingType" required defaultValue={listing?.listingType ?? 'Borrow'}>{listingTypes.map((type) => <option key={type} value={type}>{type}</option>)}</select></div></div>
+      <div className="listing-form-row"><div className="field"><label htmlFor="listing-condition">Condition</label><select id="listing-condition" name="condition" required defaultValue={listing?.condition ?? 'Good'}>{conditions.map((condition) => <option key={condition} value={condition}>{label(condition)}</option>)}</select></div><div className="field"><label htmlFor="listing-city">City</label><input id="listing-city" name="city" required maxLength={100} defaultValue={listing?.city ?? ''} placeholder="City only" /></div></div>
+      <div className="field"><label htmlFor="listing-available">Availability</label><select id="listing-available" name="isAvailable" defaultValue={listing?.status === 'Unavailable' ? 'false' : 'true'}><option value="true">Available now</option><option value="false">Currently unavailable</option></select><small>Only your city appears publicly. Do not include an address or phone number in your description.</small></div>
+      <button className="button button-primary" disabled={busy} type="submit">{busy ? 'Saving…' : mode === 'edit' ? 'Save changes' : 'Create listing'} <ArrowRight size={17} aria-hidden="true" /></button>
+    </form>}
+    {mode === 'create' && <p className="listing-photo-hint">After creating your listing, use Edit your listing to add a photo.</p>}
+    {mode === 'edit' && listing && listing.ownerId === profile?.userId && <section className="listing-photo-editor" aria-labelledby="photo-heading">
+      <h2 id="photo-heading">Listing photo</h2>
+      {listing.hasPhoto && <img className="listing-photo-preview" src={listingPhotoUrl(listing)} alt={`Photo of ${listing.title}`} />}
+      <p>Choose a JPG, PNG, or WebP image. ShareCircle prepares a PNG and removes embedded metadata before saving it.</p>
+      <form onSubmit={uploadPhoto} noValidate><div className="field"><label htmlFor="listing-photo">Choose photo</label><input id="listing-photo" name="photo" type="file" accept="image/jpeg,image/png,image/webp" /></div><button className="button button-primary" type="submit" disabled={photoBusy}>{photoBusy ? 'Saving photo…' : listing.hasPhoto ? 'Replace photo' : 'Add photo'}</button></form>
+      {listing.hasPhoto && <button className="archive-button" type="button" onClick={() => { void removePhoto() }} disabled={photoBusy}>Remove photo</button>}
+    </section>}
+  </ItemShell>
+}

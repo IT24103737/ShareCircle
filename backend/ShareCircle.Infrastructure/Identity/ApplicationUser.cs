@@ -13,4 +13,10 @@ public class ApplicationUser : IdentityUser<Guid>
     public DateTime? UpdatedAt { get; set; }
 
     public bool IsActive { get; set; } = true;
+
+    public string? PublicDisplayName { get; set; }
+
+    public string? PublicBio { get; set; }
+
+    public string? PublicCity { get; set; }
 }

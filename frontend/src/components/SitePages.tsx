@@ -15,6 +15,7 @@ export function HomePage() {
       <header className="site-header">
         <Brand />
         <nav aria-label="Account" className="header-actions">
+          <Link className="header-link" to="/listings">Browse items</Link>
           {authenticated ? <Link className="header-link" to="/dashboard">Dashboard</Link> : (
             <>
               <Link className="header-link" to="/login">Log in</Link>
@@ -30,6 +31,7 @@ export function HomePage() {
           <Link className="button button-primary" to={authenticated ? '/dashboard' : '/register'}>
             {authenticated ? 'Open dashboard' : 'Get started'} <ArrowRight size={19} aria-hidden="true" />
           </Link>
+          <Link className="text-link hero-browse-link" to="/listings">Browse listings <ArrowRight size={17} aria-hidden="true" /></Link>
         </section>
         <div className="community-photo hero-photo" role="img" aria-label="Neighbors sharing a toolbox over a garden fence" />
       </main>
@@ -121,6 +123,7 @@ export function DashboardPage() {
       </dl>
       {profile.roles.includes('Admin') && <Link className="text-link" to="/admin">Administration <ArrowRight size={15} aria-hidden="true" /></Link>}
     </section>
+    <div className="dashboard-listings"><Link className="button button-primary" to="/listings/new">List an item <ArrowRight size={17} aria-hidden="true" /></Link><Link className="text-link" to="/listings/mine">Manage my listings</Link><Link className="text-link" to="/wishlist">My wishlist</Link><Link className="text-link" to="/profile/edit">Edit public profile</Link><Link className="text-link" to="/listings">Browse community items</Link></div>
   </>
 }
 

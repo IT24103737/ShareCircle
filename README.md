@@ -8,21 +8,18 @@ items within their communities.
 
 ## Project Status
 
-The project is under active development. Registration, email and phone verification,
-login, session rotation, logout, password recovery, and protected user and admin routes
-are implemented on `feature/authentication`.
+The project is under active development. Authentication is integrated into `develop`.
+Category browsing, item listings, one cover photo per listing, search, filters,
+public member profiles, and the wishlist are in progress on `feature/item-listings`.
 
 ## Planned Features
 
 - Public user profiles
-- Item listing management
-- Search and filtering
 - Borrowing and lending
 - Donations
 - Item exchanges
 - Messaging and notifications
 - Reviews and ratings
-- Wishlist
 - User and administrator dashboards
 - Community Trust Score
 - Sustainability dashboard
@@ -114,6 +111,7 @@ See the [test and security checks](docs/authentication.md#verification) for the 
 ## Documentation
 
 - [Authentication Setup, API, and Security](docs/authentication.md)
+- [Item Listings and Wishlist](docs/item-listings.md)
 - [Functional Requirements](docs/requirements/functional-requirements.md)
 - [Non-Functional Requirements](docs/requirements/non-functional-requirements.md)
 - [Business Rules](docs/requirements/business-rules.md)

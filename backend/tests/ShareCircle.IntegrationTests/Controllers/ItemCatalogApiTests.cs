@@ -1,0 +1,577 @@
+using System.Net;
+using System.Buffers.Binary;
+using System.Net.Http.Headers;
+using System.Net.Http.Json;
+using System.Security.Cryptography;
+using System.IO.Compression;
+using System.Text;
+using System.Text.Json;
+using Microsoft.AspNetCore.Identity;
+using Microsoft.AspNetCore.Mvc.Testing;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
+using ShareCircle.Application.DTOs.Auth;
+using ShareCircle.Application.DTOs.Items;
+using ShareCircle.Application.DTOs.Profiles;
+using ShareCircle.Domain.Constants;
+using ShareCircle.Domain.Entities;
+using ShareCircle.Domain.Enums;
+using ShareCircle.Infrastructure.Identity;
+using ShareCircle.IntegrationTests.Fixtures;
+using Xunit;
+
+namespace ShareCircle.IntegrationTests.Controllers;
+
+[Collection("Database Integration")]
+public sealed class ItemCatalogApiTests : IClassFixture<DatabaseFixture>, IAsyncLifetime
+{
+    private const string ListingsPath = "/api/listings";
+    private const string TestPassword = "ListingTest@123";
+    private readonly DatabaseFixture _database;
+    private readonly ShareCircleApiFactory _factory;
+    private readonly HttpClient _guest;
+    private readonly List<Guid> _userIds = [];
+    private readonly List<Guid> _categoryIds = [];
+
+    public ItemCatalogApiTests(DatabaseFixture database)
+    {
+        _database = database;
+        _factory = new ShareCircleApiFactory(database);
+        _guest = CreateClient();
+    }
+
+    public Task InitializeAsync() => Task.CompletedTask;
+
+    public async Task DisposeAsync()
+    {
+        _guest.Dispose();
+        await _factory.DisposeAsync();
+
+        await using var context = _database.CreateContext();
+        if (_userIds.Count > 0)
+        {
+            await context.ItemListings.Where(listing => _userIds.Contains(listing.OwnerId)).ExecuteDeleteAsync();
+            await context.Users.Where(user => _userIds.Contains(user.Id)).ExecuteDeleteAsync();
+        }
+
+        if (_categoryIds.Count > 0)
+        {
+            await context.ItemCategories.Where(category => _categoryIds.Contains(category.Id)).ExecuteDeleteAsync();
+        }
+    }
+
+    [Fact]
+    public async Task Categories_PublicCatalogIncludesSeedsAndExcludesInactiveCategories()
+    {
+        var inactive = await AddCategoryAsync(active: false);
+
+        var categories = await _guest.GetFromJsonAsync<CategoryResponse[]>("/api/categories");
+
+        Assert.NotNull(categories);
+        Assert.Contains(categories, category => category.Name == "Tools & DIY");
+        Assert.Contains(categories, category => category.Name == "Books & Learning");
+        Assert.DoesNotContain(categories, category => category.Id == inactive);
+        Assert.Equal(categories.OrderBy(category => category.Name, StringComparer.Ordinal), categories);
+    }
+
+    [Fact]
+    public async Task Listings_AnonymousUsersCannotWriteOrAccessOwnerListings()
+    {
+        using var create = await _guest.PostAsJsonAsync(ListingsPath, Request(await CategoryAsync()));
+        using var edit = await _guest.PutAsJsonAsync($"{ListingsPath}/{Guid.NewGuid()}", Request(Guid.NewGuid()));
+        using var archive = await _guest.DeleteAsync($"{ListingsPath}/{Guid.NewGuid()}");
+        using var mine = await _guest.GetAsync($"{ListingsPath}/mine");
+
+        Assert.Equal(HttpStatusCode.Unauthorized, create.StatusCode);
+        Assert.Equal(HttpStatusCode.Unauthorized, edit.StatusCode);
+        Assert.Equal(HttpStatusCode.Unauthorized, archive.StatusCode);
+        Assert.Equal(HttpStatusCode.Unauthorized, mine.StatusCode);
+    }
+
+    [Fact]
+    public async Task Listings_CreatorOwnsListingAndGuestsSeeOnlyPublicFields()
+    {
+        var (ownerId, client) = await SignInAsync();
+        using var owner = client;
+        var categoryId = await CategoryAsync();
+        using var create = await owner.PostAsJsonAsync(ListingsPath, new
+        {
+            OwnerId = Guid.NewGuid(),
+            CategoryId = categoryId,
+            Title = "  Garden shears  ",
+            Description = "  Clean and in good condition.  ",
+            Condition = "Good",
+            ListingType = "Borrow",
+            City = " Colombo ",
+            PhoneNumber = "+12025550123",
+            Address = "Private information"
+        });
+
+        Assert.Equal(HttpStatusCode.Created, create.StatusCode);
+        var listing = await create.Content.ReadFromJsonAsync<ListingResponse>();
+        Assert.NotNull(listing);
+        Assert.Equal(ownerId, listing.OwnerId);
+        Assert.Equal(categoryId, listing.CategoryId);
+        Assert.Equal("Garden shears", listing.Title);
+        Assert.Equal("Colombo", listing.City);
+        Assert.Equal(ListingStatus.Available, listing.Status);
+        Assert.EndsWith($"{ListingsPath}/{listing.Id}", create.Headers.Location?.ToString());
+
+        using var publicResponse = await _guest.GetAsync($"{ListingsPath}/{listing.Id}");
+        Assert.Equal(HttpStatusCode.OK, publicResponse.StatusCode);
+        var payload = await publicResponse.Content.ReadFromJsonAsync<JsonElement>();
+        Assert.Equal("Good", payload.GetProperty("condition").GetString());
+        Assert.Equal("Borrow", payload.GetProperty("listingType").GetString());
+        Assert.False(payload.TryGetProperty("email", out _));
+        Assert.False(payload.TryGetProperty("phoneNumber", out _));
+        Assert.False(payload.TryGetProperty("address", out _));
+    }
+
+    [Fact]
+    public async Task Listings_OnlyOwnersCanEditOrArchiveAndListTheirOwnItems()
+    {
+        var (ownerId, ownerClient) = await SignInAsync();
+        var (otherId, otherClient) = await SignInAsync();
+        using var owner = ownerClient;
+        using var other = otherClient;
+        var categoryId = await CategoryAsync();
+        var listing = await CreateListingAsync(owner, Request(categoryId));
+        var otherListing = await CreateListingAsync(other, Request(categoryId, "Other member's item"));
+        var idPath = $"{ListingsPath}/{listing.Id}";
+
+        using var deniedEdit = await other.PutAsJsonAsync(idPath, Request(categoryId, "Wrong owner"));
+        using var deniedArchive = await other.DeleteAsync(idPath);
+        Assert.Equal(HttpStatusCode.NotFound, deniedEdit.StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, deniedArchive.StatusCode);
+
+        using var update = await owner.PutAsJsonAsync(idPath, Request(categoryId, "Updated listing", available: false));
+        Assert.Equal(HttpStatusCode.OK, update.StatusCode);
+        var edited = await update.Content.ReadFromJsonAsync<ListingResponse>();
+        Assert.NotNull(edited);
+        Assert.Equal(ownerId, edited.OwnerId);
+        Assert.Equal("Updated listing", edited.Title);
+        Assert.Equal(ListingStatus.Unavailable, edited.Status);
+
+        var mine = await owner.GetFromJsonAsync<ListingPage>($"{ListingsPath}/mine");
+        var theirs = await other.GetFromJsonAsync<ListingPage>($"{ListingsPath}/mine");
+        Assert.Equal(listing.Id, Assert.Single(mine!.Items).Id);
+        Assert.Equal(otherListing.Id, Assert.Single(theirs!.Items).Id);
+        Assert.Equal(otherId, theirs.Items[0].OwnerId);
+    }
+
+    [Fact]
+    public async Task Listings_ArchiveHidesTheItemAndPreventsAStaleWriteFromRestoringIt()
+    {
+        var (_, client) = await SignInAsync();
+        using var owner = client;
+        var categoryId = await CategoryAsync();
+        var title = $"Archive-{Guid.NewGuid():N}";
+        var listing = await CreateListingAsync(owner, Request(categoryId, title));
+        var idPath = $"{ListingsPath}/{listing.Id}";
+
+        await using var staleContext = _database.CreateContext();
+        var staleListing = await staleContext.ItemListings.SingleAsync(item => item.Id == listing.Id);
+        using var archive = await owner.DeleteAsync(idPath);
+        using var repeat = await owner.DeleteAsync(idPath);
+        Assert.Equal(HttpStatusCode.NoContent, archive.StatusCode);
+        Assert.Equal(HttpStatusCode.NoContent, repeat.StatusCode);
+
+        staleListing.Status = ListingStatus.Unavailable;
+        await Assert.ThrowsAsync<DbUpdateConcurrencyException>(() => staleContext.SaveChangesAsync());
+
+        using var guestLookup = await _guest.GetAsync(idPath);
+        using var edit = await owner.PutAsJsonAsync(idPath, Request(categoryId));
+        var publicPage = await _guest.GetFromJsonAsync<ListingPage>($"{ListingsPath}?search={title}");
+        var ownerPage = await owner.GetFromJsonAsync<ListingPage>($"{ListingsPath}/mine");
+        Assert.Equal(HttpStatusCode.NotFound, guestLookup.StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, edit.StatusCode);
+        Assert.Empty(publicPage!.Items);
+        Assert.Equal(ListingStatus.Archived, Assert.Single(ownerPage!.Items).Status);
+    }
+
+    [Fact]
+    public async Task Listings_SearchUsesLiteralCaseInsensitiveTextAndFiltersAndPaginates()
+    {
+        var (_, client) = await SignInAsync();
+        using var owner = client;
+        var tools = await CategoryAsync();
+        var books = await CategoryAsync("Books & Learning");
+        var key = $"Find-{Guid.NewGuid():N}";
+        var first = await CreateListingAsync(owner, Request(tools, $"{key} 50% drill"));
+        var second = await CreateListingAsync(owner, Request(tools, $"{key} 50 spare bits"));
+        var unavailable = await CreateListingAsync(owner, Request(books, $"{key} unused book", ListingType.Donate, "Kandy", false));
+
+        var literal = await _guest.GetFromJsonAsync<ListingPage>($"{ListingsPath}?search={Uri.EscapeDataString($"{key} 50%")}");
+        Assert.Equal(first.Id, Assert.Single(literal!.Items).Id);
+
+        var availableFilter = $"{ListingsPath}?search={key.ToUpperInvariant()}&categoryId={tools}&listingType=Borrow&city=colombo&isAvailable=true&pageSize=1";
+        var pageOne = await _guest.GetFromJsonAsync<ListingPage>(availableFilter);
+        var pageTwo = await _guest.GetFromJsonAsync<ListingPage>($"{availableFilter}&page=2");
+        var pastEnd = await _guest.GetFromJsonAsync<ListingPage>($"{availableFilter}&page={int.MaxValue}");
+        Assert.Equal(2, pageOne!.TotalCount);
+        Assert.Equal(second.Id, Assert.Single(pageOne.Items).Id);
+        Assert.Equal(first.Id, Assert.Single(pageTwo!.Items).Id);
+        Assert.Empty(pastEnd!.Items);
+
+        var donations = await _guest.GetFromJsonAsync<ListingPage>($"{ListingsPath}?search={key}&categoryId={books}&listingType=Donate&city=kandy&isAvailable=false");
+        Assert.Equal(unavailable.Id, Assert.Single(donations!.Items).Id);
+    }
+
+    [Fact]
+    public async Task Listings_RejectsInvalidCategoriesAndInvalidFilters()
+    {
+        var (_, client) = await SignInAsync();
+        using var owner = client;
+        var inactive = await AddCategoryAsync(active: false);
+        using var unknownCategory = await owner.PostAsJsonAsync(ListingsPath, Request(Guid.NewGuid()));
+        using var disabledCategory = await owner.PostAsJsonAsync(ListingsPath, Request(inactive));
+        using var invalidCondition = await owner.PostAsJsonAsync(ListingsPath, new
+        {
+            CategoryId = await CategoryAsync(), Title = "Item", Description = "Description",
+            Condition = 99, ListingType = "Exchange", City = "Colombo"
+        });
+        using var invalidPage = await _guest.GetAsync($"{ListingsPath}?pageSize=101");
+        using var invalidType = await _guest.GetAsync($"{ListingsPath}?listingType=99");
+
+        Assert.Equal(HttpStatusCode.BadRequest, unknownCategory.StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest, disabledCategory.StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest, invalidCondition.StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest, invalidPage.StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest, invalidType.StatusCode);
+    }
+
+    [Fact]
+    public async Task Listings_DisabledOwnersAndCategoriesAreHiddenFromGuests()
+    {
+        var (ownerId, client) = await SignInAsync();
+        using var owner = client;
+        var categoryId = await AddCategoryAsync(active: true);
+        var key = $"Hidden-{Guid.NewGuid():N}";
+        var uncategorized = await CreateListingAsync(owner, Request(categoryId, $"{key} category"));
+        var disabledOwner = await CreateListingAsync(owner, Request(await CategoryAsync(), $"{key} owner"));
+        await using var context = _database.CreateContext();
+        await context.ItemCategories.Where(category => category.Id == categoryId)
+            .ExecuteUpdateAsync(setters => setters.SetProperty(category => category.IsActive, false));
+
+        using var hiddenCategory = await _guest.GetAsync($"{ListingsPath}/{uncategorized.Id}");
+        Assert.Equal(HttpStatusCode.NotFound, hiddenCategory.StatusCode);
+        var mine = await owner.GetFromJsonAsync<ListingPage>($"{ListingsPath}/mine");
+        Assert.Contains(mine!.Items, listing => listing.Id == uncategorized.Id);
+
+        await context.Users.Where(user => user.Id == ownerId)
+            .ExecuteUpdateAsync(setters => setters.SetProperty(user => user.IsActive, false));
+        using var hiddenOwner = await _guest.GetAsync($"{ListingsPath}/{disabledOwner.Id}");
+        var publicPage = await _guest.GetFromJsonAsync<ListingPage>($"{ListingsPath}?search={key}");
+        Assert.Equal(HttpStatusCode.NotFound, hiddenOwner.StatusCode);
+        Assert.Empty(publicPage!.Items);
+    }
+
+    [Fact]
+    public async Task Wishlist_RequiresAuthenticationAndKeepsSavesPrivateAndIdempotent()
+    {
+        var (_, ownerClient) = await SignInAsync();
+        var (_, saverClient) = await SignInAsync();
+        using var owner = ownerClient;
+        using var saver = saverClient;
+        var listing = await CreateListingAsync(owner, Request(await CategoryAsync(), $"Saved-{Guid.NewGuid():N}"));
+        var path = $"/api/wishlist/{listing.Id}";
+
+        using var guestSave = await _guest.PutAsync(path, null);
+        using var guestRead = await _guest.GetAsync("/api/wishlist");
+        using var ownerSave = await owner.PutAsync(path, null);
+        using var save = await saver.PutAsync(path, null);
+        using var saveAgain = await saver.PutAsync(path, null);
+        Assert.Equal(HttpStatusCode.Unauthorized, guestSave.StatusCode);
+        Assert.Equal(HttpStatusCode.Unauthorized, guestRead.StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, ownerSave.StatusCode);
+        Assert.Equal(HttpStatusCode.NoContent, save.StatusCode);
+        Assert.Equal(HttpStatusCode.NoContent, saveAgain.StatusCode);
+
+        var saved = await saver.GetFromJsonAsync<ListingPage>("/api/wishlist");
+        var owners = await owner.GetFromJsonAsync<ListingPage>("/api/wishlist");
+        var status = await saver.GetFromJsonAsync<JsonElement>(path);
+        Assert.Equal(listing.Id, Assert.Single(saved!.Items).Id);
+        Assert.Empty(owners!.Items);
+        Assert.True(status.GetProperty("isSaved").GetBoolean());
+
+        using var remove = await saver.DeleteAsync(path);
+        using var removeAgain = await saver.DeleteAsync(path);
+        Assert.Equal(HttpStatusCode.NoContent, remove.StatusCode);
+        Assert.Equal(HttpStatusCode.NoContent, removeAgain.StatusCode);
+        Assert.Empty((await saver.GetFromJsonAsync<ListingPage>("/api/wishlist"))!.Items);
+    }
+
+    [Fact]
+    public async Task Wishlist_ArchivedItemsDisappearWithoutExposingPrivateListings()
+    {
+        var (_, ownerClient) = await SignInAsync();
+        var (_, saverClient) = await SignInAsync();
+        using var owner = ownerClient;
+        using var saver = saverClient;
+        var listing = await CreateListingAsync(owner, Request(await CategoryAsync()));
+        using var save = await saver.PutAsync($"/api/wishlist/{listing.Id}", null);
+        Assert.Equal(HttpStatusCode.NoContent, save.StatusCode);
+
+        using var archive = await owner.DeleteAsync($"{ListingsPath}/{listing.Id}");
+        Assert.Equal(HttpStatusCode.NoContent, archive.StatusCode);
+        var saved = await saver.GetFromJsonAsync<ListingPage>("/api/wishlist");
+        using var resave = await saver.PutAsync($"/api/wishlist/{listing.Id}", null);
+        Assert.Empty(saved!.Items);
+        Assert.Equal(HttpStatusCode.NotFound, resave.StatusCode);
+    }
+
+    [Fact]
+    public async Task ListingPhoto_IsOwnerOnly_StripsMetadataAndDisappearsAfterArchive()
+    {
+        var (_, ownerClient) = await SignInAsync();
+        var (_, otherClient) = await SignInAsync();
+        using var owner = ownerClient;
+        using var other = otherClient;
+        var listing = await CreateListingAsync(owner, Request(await CategoryAsync()));
+        var photoPath = $"{ListingsPath}/{listing.Id}/photo";
+        var png = PngWithMetadata();
+
+        using var guestUpload = await UploadPhotoAsync(_guest, photoPath, png);
+        using var otherUpload = await UploadPhotoAsync(other, photoPath, png);
+        using var invalidUpload = await UploadPhotoAsync(owner, photoPath, Encoding.UTF8.GetBytes("<svg></svg>"));
+        using var saved = await UploadPhotoAsync(owner, photoPath, png);
+        Assert.Equal(HttpStatusCode.Unauthorized, guestUpload.StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, otherUpload.StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest, invalidUpload.StatusCode);
+        Assert.Equal(HttpStatusCode.NoContent, saved.StatusCode);
+
+        var publicListing = await _guest.GetFromJsonAsync<ListingResponse>($"{ListingsPath}/{listing.Id}");
+        Assert.True(publicListing!.HasPhoto);
+        using var publicPhoto = await _guest.GetAsync(photoPath);
+        Assert.Equal(HttpStatusCode.OK, publicPhoto.StatusCode);
+        Assert.Equal("image/png", publicPhoto.Content.Headers.ContentType?.MediaType);
+        Assert.Equal("nosniff", publicPhoto.Headers.GetValues("X-Content-Type-Options").Single());
+        var image = await publicPhoto.Content.ReadAsByteArrayAsync();
+        Assert.DoesNotContain("private-location", Encoding.ASCII.GetString(image));
+        Assert.True(image.Length < png.Length);
+
+        using var archive = await owner.DeleteAsync($"{ListingsPath}/{listing.Id}");
+        using var hidden = await _guest.GetAsync(photoPath);
+        Assert.Equal(HttpStatusCode.NoContent, archive.StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, hidden.StatusCode);
+    }
+
+    [Fact]
+    public async Task ListingPhoto_OwnerCanReplaceAndRemoveButArchivedListingsCannotChange()
+    {
+        var (_, ownerClient) = await SignInAsync();
+        using var owner = ownerClient;
+        var listing = await CreateListingAsync(owner, Request(await CategoryAsync()));
+        var path = $"{ListingsPath}/{listing.Id}/photo";
+        using var first = await UploadPhotoAsync(owner, path, PngWithMetadata());
+        using var replace = await UploadPhotoAsync(owner, path, PngWithMetadata());
+        using var remove = await owner.DeleteAsync(path);
+        Assert.Equal(HttpStatusCode.NoContent, first.StatusCode);
+        Assert.Equal(HttpStatusCode.NoContent, replace.StatusCode);
+        Assert.Equal(HttpStatusCode.NoContent, remove.StatusCode);
+        Assert.False((await _guest.GetFromJsonAsync<ListingResponse>($"{ListingsPath}/{listing.Id}"))!.HasPhoto);
+
+        using var archive = await owner.DeleteAsync($"{ListingsPath}/{listing.Id}");
+        using var uploadAfterArchive = await UploadPhotoAsync(owner, path, PngWithMetadata());
+        Assert.Equal(HttpStatusCode.NotFound, uploadAfterArchive.StatusCode);
+    }
+
+    [Fact]
+    public async Task PublicProfiles_RequireExplicitPublicDetailsAndNeverExposeContactInformation()
+    {
+        var (ownerId, ownerClient) = await SignInAsync();
+        using var owner = ownerClient;
+        var listing = await CreateListingAsync(owner, Request(await CategoryAsync()));
+        var path = $"/api/users/{ownerId}/profile";
+        var initial = await _guest.GetFromJsonAsync<PublicProfileResponse>(path);
+        Assert.Equal("ShareCircle member", initial!.DisplayName);
+        Assert.Null(initial.Bio);
+        Assert.Null(initial.City);
+        Assert.Equal(1, initial.PublicListingCount);
+
+        using var guestUpdate = await _guest.PutAsJsonAsync("/api/users/me/public-profile", new PublicProfileRequest
+        {
+            DisplayName = "Impostor"
+        });
+        Assert.Equal(HttpStatusCode.Unauthorized, guestUpdate.StatusCode);
+
+        using var update = await owner.PutAsJsonAsync("/api/users/me/public-profile", new PublicProfileRequest
+        {
+            DisplayName = "  Community Maker  ", Bio = "  I share tools.  ", City = "  Colombo  "
+        });
+        Assert.Equal(HttpStatusCode.OK, update.StatusCode);
+        var edited = await update.Content.ReadFromJsonAsync<PublicProfileResponse>();
+        Assert.Equal("Community Maker", edited!.DisplayName);
+        Assert.Equal("I share tools.", edited.Bio);
+        Assert.Equal("Colombo", edited.City);
+
+        using var publicResponse = await _guest.GetAsync(path);
+        var payload = await publicResponse.Content.ReadFromJsonAsync<JsonElement>();
+        Assert.Equal(HttpStatusCode.OK, publicResponse.StatusCode);
+        Assert.False(payload.TryGetProperty("email", out _));
+        Assert.False(payload.TryGetProperty("phoneNumber", out _));
+        Assert.False(payload.TryGetProperty("firstName", out _));
+        Assert.False(payload.TryGetProperty("lastName", out _));
+        Assert.False(payload.TryGetProperty("passwordHash", out _));
+
+        var publicListings = await _guest.GetFromJsonAsync<ListingPage>($"{ListingsPath}?ownerId={ownerId}");
+        Assert.Equal(listing.Id, Assert.Single(publicListings!.Items).Id);
+
+        using var invalid = await owner.PutAsJsonAsync("/api/users/me/public-profile", new PublicProfileRequest
+        {
+            DisplayName = new string('x', 81)
+        });
+        Assert.Equal(HttpStatusCode.BadRequest, invalid.StatusCode);
+        Assert.Equal("Community Maker", (await _guest.GetFromJsonAsync<PublicProfileResponse>(path))!.DisplayName);
+    }
+
+    [Fact]
+    public async Task PublicProfiles_HideDisabledAndUnverifiedUsersAndTheirListings()
+    {
+        var (ownerId, ownerClient) = await SignInAsync();
+        using var owner = ownerClient;
+        await CreateListingAsync(owner, Request(await CategoryAsync()));
+        var path = $"/api/users/{ownerId}/profile";
+        await using var context = _database.CreateContext();
+
+        await context.Users.Where(user => user.Id == ownerId)
+            .ExecuteUpdateAsync(setters => setters.SetProperty(user => user.PhoneNumberConfirmed, false));
+        using var unverified = await _guest.GetAsync(path);
+        Assert.Equal(HttpStatusCode.NotFound, unverified.StatusCode);
+        Assert.Empty((await _guest.GetFromJsonAsync<ListingPage>($"{ListingsPath}?ownerId={ownerId}"))!.Items);
+
+        await context.Users.Where(user => user.Id == ownerId)
+            .ExecuteUpdateAsync(setters => setters.SetProperty(user => user.PhoneNumberConfirmed, true)
+                .SetProperty(user => user.IsActive, false));
+        using var disabled = await _guest.GetAsync(path);
+        Assert.Equal(HttpStatusCode.NotFound, disabled.StatusCode);
+    }
+
+    private HttpClient CreateClient() => _factory.CreateClient(new WebApplicationFactoryClientOptions
+    {
+        BaseAddress = new Uri("https://localhost"),
+        AllowAutoRedirect = false
+    });
+
+    private async Task<(Guid OwnerId, HttpClient Client)> SignInAsync()
+    {
+        using var scope = _factory.Services.CreateScope();
+        var manager = scope.ServiceProvider.GetRequiredService<UserManager<ApplicationUser>>();
+        var id = Guid.NewGuid();
+        var email = $"{id:N}@example.com";
+        var user = new ApplicationUser
+        {
+            Id = id,
+            Email = email,
+            UserName = email,
+            PhoneNumber = $"+1202{RandomNumberGenerator.GetInt32(1000000, 10000000)}",
+            EmailConfirmed = true,
+            PhoneNumberConfirmed = true,
+            IsActive = true
+        };
+        _userIds.Add(id);
+        Assert.True((await manager.CreateAsync(user, TestPassword)).Succeeded);
+        Assert.True((await manager.AddToRoleAsync(user, Roles.User)).Succeeded);
+
+        var client = CreateClient();
+        using var response = await client.PostAsJsonAsync("/api/auth/login", new LoginRequest
+        {
+            Email = email, Password = TestPassword
+        });
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        var login = await response.Content.ReadFromJsonAsync<LoginResponse>();
+        Assert.True(!string.IsNullOrWhiteSpace(login?.AccessToken));
+        client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", login!.AccessToken);
+        return (id, client);
+    }
+
+    private async Task<Guid> CategoryAsync(string name = "Tools & DIY")
+    {
+        var categories = await _guest.GetFromJsonAsync<CategoryResponse[]>("/api/categories");
+        return Assert.Single(categories!, category => category.Name == name).Id;
+    }
+
+    private async Task<Guid> AddCategoryAsync(bool active)
+    {
+        await using var context = _database.CreateContext();
+        var category = new ItemCategory { Name = $"Test category {Guid.NewGuid():N}", IsActive = active };
+        _categoryIds.Add(category.Id);
+        context.ItemCategories.Add(category);
+        await context.SaveChangesAsync();
+        return category.Id;
+    }
+
+    private static ListingRequest Request(Guid categoryId, string title = "Test item", ListingType type = ListingType.Borrow,
+        string city = "Colombo", bool available = true) => new()
+    {
+        CategoryId = categoryId,
+        Title = title,
+        Description = "An item available for the local community.",
+        Condition = ItemCondition.Good,
+        ListingType = type,
+        City = city,
+        IsAvailable = available
+    };
+
+    private static async Task<ListingResponse> CreateListingAsync(HttpClient client, ListingRequest request)
+    {
+        using var response = await client.PostAsJsonAsync(ListingsPath, request);
+        Assert.Equal(HttpStatusCode.Created, response.StatusCode);
+        var listing = await response.Content.ReadFromJsonAsync<ListingResponse>();
+        Assert.NotNull(listing);
+        return listing;
+    }
+
+    private static async Task<HttpResponseMessage> UploadPhotoAsync(HttpClient client, string path, byte[] bytes)
+    {
+        using var body = new MultipartFormDataContent();
+        var photo = new ByteArrayContent(bytes);
+        photo.Headers.ContentType = new MediaTypeHeaderValue("image/png");
+        body.Add(photo, "photo", "photo.png");
+        return await client.PutAsync(path, body);
+    }
+
+    private static byte[] PngWithMetadata()
+    {
+        using var output = new MemoryStream();
+        output.Write([137, 80, 78, 71, 13, 10, 26, 10]);
+        var header = new byte[13];
+        BinaryPrimitives.WriteUInt32BigEndian(header.AsSpan(0, 4), 1);
+        BinaryPrimitives.WriteUInt32BigEndian(header.AsSpan(4, 4), 1);
+        header[8] = 8;
+        header[9] = 6;
+        WriteChunk(output, "IHDR", header);
+        WriteChunk(output, "tEXt", Encoding.ASCII.GetBytes("Comment\0private-location"));
+
+        using var compressed = new MemoryStream();
+        using (var zip = new ZLibStream(compressed, CompressionLevel.SmallestSize, leaveOpen: true))
+        {
+            zip.Write([0, 255, 0, 0, 255]);
+        }
+        WriteChunk(output, "IDAT", compressed.ToArray());
+        WriteChunk(output, "IEND", []);
+        return output.ToArray();
+    }
+
+    private static void WriteChunk(Stream output, string name, byte[] data)
+    {
+        Span<byte> length = stackalloc byte[4];
+        BinaryPrimitives.WriteUInt32BigEndian(length, (uint)data.Length);
+        output.Write(length);
+        var type = Encoding.ASCII.GetBytes(name);
+        output.Write(type);
+        output.Write(data);
+
+        var crc = uint.MaxValue;
+        foreach (var value in type.Concat(data))
+        {
+            crc ^= value;
+            for (var bit = 0; bit < 8; bit++)
+            {
+                crc = (crc & 1) == 1 ? 0xEDB88320u ^ (crc >> 1) : crc >> 1;
+            }
+        }
+        BinaryPrimitives.WriteUInt32BigEndian(length, ~crc);
+        output.Write(length);
+    }
+}

@@ -152,6 +152,180 @@ namespace ShareCircle.Infrastructure.Persistence.Migrations
                     b.ToTable("AspNetUserTokens", (string)null);
                 });
 
+            modelBuilder.Entity("ShareCircle.Domain.Entities.ItemCategory", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Description")
+                        .IsRequired()
+                        .HasMaxLength(300)
+                        .HasColumnType("character varying(300)");
+
+                    b.Property<bool>("IsActive")
+                        .HasColumnType("boolean");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(80)
+                        .HasColumnType("character varying(80)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("Name")
+                        .IsUnique();
+
+                    b.ToTable("ItemCategories", (string)null);
+
+                    b.HasData(
+                        new
+                        {
+                            Id = new Guid("04cfabed-3357-4edf-9d2c-863f8b725201"),
+                            Description = "Hand tools, power tools, and project equipment.",
+                            IsActive = true,
+                            Name = "Tools & DIY"
+                        },
+                        new
+                        {
+                            Id = new Guid("04cfabed-3357-4edf-9d2c-863f8b725202"),
+                            Description = "Household goods, kitchen items, and gardening supplies.",
+                            IsActive = true,
+                            Name = "Home & Garden"
+                        },
+                        new
+                        {
+                            Id = new Guid("04cfabed-3357-4edf-9d2c-863f8b725203"),
+                            Description = "Devices, small appliances, and accessories.",
+                            IsActive = true,
+                            Name = "Electronics"
+                        },
+                        new
+                        {
+                            Id = new Guid("04cfabed-3357-4edf-9d2c-863f8b725204"),
+                            Description = "Sports gear, camping equipment, and outdoor items.",
+                            IsActive = true,
+                            Name = "Sports & Outdoors"
+                        },
+                        new
+                        {
+                            Id = new Guid("04cfabed-3357-4edf-9d2c-863f8b725205"),
+                            Description = "Books, school supplies, and learning materials.",
+                            IsActive = true,
+                            Name = "Books & Learning"
+                        },
+                        new
+                        {
+                            Id = new Guid("04cfabed-3357-4edf-9d2c-863f8b725206"),
+                            Description = "Clothing, shoes, and accessories.",
+                            IsActive = true,
+                            Name = "Clothing & Accessories"
+                        },
+                        new
+                        {
+                            Id = new Guid("04cfabed-3357-4edf-9d2c-863f8b725207"),
+                            Description = "Children's toys, games, and baby items.",
+                            IsActive = true,
+                            Name = "Kids & Baby"
+                        },
+                        new
+                        {
+                            Id = new Guid("04cfabed-3357-4edf-9d2c-863f8b725208"),
+                            Description = "Items outside the other categories.",
+                            IsActive = true,
+                            Name = "Other"
+                        });
+                });
+
+            modelBuilder.Entity("ShareCircle.Domain.Entities.ItemListing", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("CategoryId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("City")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)");
+
+                    b.Property<string>("Condition")
+                        .IsRequired()
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("Description")
+                        .IsRequired()
+                        .HasMaxLength(2000)
+                        .HasColumnType("character varying(2000)");
+
+                    b.Property<string>("ListingType")
+                        .IsRequired()
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)");
+
+                    b.Property<Guid>("OwnerId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)");
+
+                    b.Property<string>("Title")
+                        .IsRequired()
+                        .HasMaxLength(120)
+                        .HasColumnType("character varying(120)");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<uint>("Version")
+                        .IsConcurrencyToken()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("xid")
+                        .HasColumnName("xmin");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("CategoryId", "Status");
+
+                    b.HasIndex("CreatedAt", "Id");
+
+                    b.HasIndex("OwnerId", "CreatedAt", "Id");
+
+                    b.ToTable("ItemListings", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_ItemListings_Condition", "\"Condition\" IN ('New', 'LikeNew', 'Good', 'Fair', 'Poor')");
+
+                            t.HasCheckConstraint("CK_ItemListings_ListingType", "\"ListingType\" IN ('Borrow', 'Donate', 'Exchange')");
+
+                            t.HasCheckConstraint("CK_ItemListings_Status", "\"Status\" IN ('Available', 'Unavailable', 'Archived')");
+                        });
+                });
+
+            modelBuilder.Entity("ShareCircle.Domain.Entities.ListingPhoto", b =>
+                {
+                    b.Property<Guid>("ListingId")
+                        .HasColumnType("uuid");
+
+                    b.Property<byte[]>("Content")
+                        .IsRequired()
+                        .HasColumnType("bytea");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.HasKey("ListingId");
+
+                    b.ToTable("ListingPhotos", (string)null);
+                });
+
             modelBuilder.Entity("ShareCircle.Domain.Entities.OnboardingSession", b =>
                 {
                     b.Property<Guid>("Id")
@@ -310,6 +484,24 @@ namespace ShareCircle.Infrastructure.Persistence.Migrations
                     b.ToTable("VerificationChallenges", (string)null);
                 });
 
+            modelBuilder.Entity("ShareCircle.Domain.Entities.WishlistEntry", b =>
+                {
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("ListingId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.HasKey("UserId", "ListingId");
+
+                    b.HasIndex("ListingId", "UserId");
+
+                    b.ToTable("WishlistEntries", (string)null);
+                });
+
             modelBuilder.Entity("ShareCircle.Infrastructure.Identity.ApplicationUser", b =>
                 {
                     b.Property<Guid>("Id")
@@ -371,6 +563,18 @@ namespace ShareCircle.Infrastructure.Persistence.Migrations
 
                     b.Property<bool>("PhoneNumberConfirmed")
                         .HasColumnType("boolean");
+
+                    b.Property<string>("PublicBio")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)");
+
+                    b.Property<string>("PublicCity")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)");
+
+                    b.Property<string>("PublicDisplayName")
+                        .HasMaxLength(80)
+                        .HasColumnType("character varying(80)");
 
                     b.Property<string>("SecurityStamp")
                         .HasColumnType("text");
@@ -452,6 +656,32 @@ namespace ShareCircle.Infrastructure.Persistence.Migrations
                         .IsRequired();
                 });
 
+            modelBuilder.Entity("ShareCircle.Domain.Entities.ItemListing", b =>
+                {
+                    b.HasOne("ShareCircle.Domain.Entities.ItemCategory", "Category")
+                        .WithMany()
+                        .HasForeignKey("CategoryId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("ShareCircle.Infrastructure.Identity.ApplicationUser", null)
+                        .WithMany()
+                        .HasForeignKey("OwnerId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("Category");
+                });
+
+            modelBuilder.Entity("ShareCircle.Domain.Entities.ListingPhoto", b =>
+                {
+                    b.HasOne("ShareCircle.Domain.Entities.ItemListing", null)
+                        .WithOne("Photo")
+                        .HasForeignKey("ShareCircle.Domain.Entities.ListingPhoto", "ListingId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
             modelBuilder.Entity("ShareCircle.Domain.Entities.OnboardingSession", b =>
                 {
                     b.HasOne("ShareCircle.Infrastructure.Identity.ApplicationUser", null)
@@ -486,6 +716,26 @@ namespace ShareCircle.Infrastructure.Persistence.Migrations
                         .HasForeignKey("UserId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
+                });
+
+            modelBuilder.Entity("ShareCircle.Domain.Entities.WishlistEntry", b =>
+                {
+                    b.HasOne("ShareCircle.Domain.Entities.ItemListing", null)
+                        .WithMany()
+                        .HasForeignKey("ListingId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("ShareCircle.Infrastructure.Identity.ApplicationUser", null)
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("ShareCircle.Domain.Entities.ItemListing", b =>
+                {
+                    b.Navigation("Photo");
                 });
 #pragma warning restore 612, 618
         }

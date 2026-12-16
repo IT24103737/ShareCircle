@@ -42,20 +42,20 @@ Optional features must not delay the core application.
 - [x] Configure role-based authorization and a current-user profile endpoint
 - [x] Build the authentication interfaces and protected routes
 - [x] Add authentication tests and update the [authentication documentation](authentication.md)
-- [ ] Complete review and integrate `feature/authentication` into `develop`
+- [x] Complete review and integrate `feature/authentication` into `develop`
 
 ## Day 3 - Item Management and Discovery
 
-- [ ] Implement categories
-- [ ] Implement item entities
-- [ ] Implement item listing management
-- [ ] Implement image uploads
-- [ ] Implement search and filtering
-- [ ] Implement pagination
-- [ ] Create marketplace interface
-- [ ] Create item details interface
-- [ ] Implement public user profiles
-- [ ] Implement item management tests
+- [x] Implement categories
+- [x] Implement item entities
+- [x] Implement item listing management
+- [x] Implement one cover photo per listing
+- [x] Implement search and filtering
+- [x] Implement pagination
+- [x] Create marketplace interface
+- [x] Create item details interface
+- [x] Implement public user profiles
+- [x] Implement item management tests
 
 ## Day 4 - Core Sharing Workflows
 
@@ -73,7 +73,7 @@ Optional features must not delay the core application.
 - [ ] Implement messaging
 - [ ] Implement notifications
 - [ ] Implement reviews
-- [ ] Implement wishlist
+- [x] Implement wishlist
 - [ ] Implement user dashboard
 - [ ] Implement administration dashboard
 - [ ] Implement platform statistics

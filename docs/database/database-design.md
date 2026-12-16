@@ -93,8 +93,18 @@ and its supporting database tables.
 
 PostgreSQL is running successfully through Docker Compose.
 
-Database entities, EF Core mappings and migrations
-are pending implementation.
+The authentication and initial item catalog schemas are implemented with EF Core
+migrations. The current item tables are `ItemCategories`, `ItemListings`,
+`ListingPhotos`, and `WishlistEntries`. The last two tables use a listing ID
+foreign key and a composite `(UserId, ListingId)` key respectively.
+
+`AspNetUsers` also has optional public display name, bio, and city fields.
+These are separate from registration name, email, and phone details.
+
+The logical tables above describe later milestones as well. The current
+`ListingPhotos` table stores one sanitized PNG cover photo per listing in
+PostgreSQL. Availability calendars, transactions, and public profiles remain
+planned. See [Item Listings and Wishlist](../item-listings.md) for the current API.
 
 This document represents the initial logical design and
 will be refined during development.

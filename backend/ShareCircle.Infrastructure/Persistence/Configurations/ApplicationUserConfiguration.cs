@@ -28,6 +28,10 @@ public class ApplicationUserConfiguration
         builder.Property(user => user.PhoneNumber)
             .HasMaxLength(16);
 
+        builder.Property(user => user.PublicDisplayName).HasMaxLength(80);
+        builder.Property(user => user.PublicBio).HasMaxLength(500);
+        builder.Property(user => user.PublicCity).HasMaxLength(100);
+
         builder.HasIndex(user => user.NormalizedEmail)
             .IsUnique();
 

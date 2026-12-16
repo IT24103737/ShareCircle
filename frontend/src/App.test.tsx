@@ -5,6 +5,9 @@ import { MemoryRouter, useLocation } from 'react-router-dom'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import App from './App'
 import * as api from './auth/api'
+import * as itemsApi from './items/api'
+import * as photo from './items/photo'
+import * as profilesApi from './profiles/api'
 
 vi.mock('./auth/api', async (importOriginal) => ({
   ...await importOriginal<typeof api>(),
@@ -21,9 +24,46 @@ vi.mock('./auth/api', async (importOriginal) => ({
   resetPassword: vi.fn(),
 }))
 
+vi.mock('./items/api', () => ({
+  getCategories: vi.fn(),
+  getListings: vi.fn(),
+  getListing: vi.fn(),
+  getMyListings: vi.fn(),
+  createListing: vi.fn(),
+  updateListing: vi.fn(),
+  archiveListing: vi.fn(),
+  getWishlist: vi.fn(),
+  isWishlisted: vi.fn(),
+  saveToWishlist: vi.fn(),
+  removeFromWishlist: vi.fn(),
+  uploadListingPhoto: vi.fn(),
+  removeListingPhoto: vi.fn(),
+  listingPhotoUrl: (item: itemsApi.Listing) => `/api/listings/${item.id}/photo`,
+}))
+
+vi.mock('./items/photo', () => ({ prepareListingPhoto: vi.fn() }))
+
+vi.mock('./profiles/api', () => ({
+  getPublicProfile: vi.fn(),
+  getMyPublicProfile: vi.fn(),
+  updateMyPublicProfile: vi.fn(),
+}))
+
 const email = 'member@example.test'
 const password = 'Example@123'
 const profile = { userId: 'member', email, firstName: 'Sam', lastName: 'N', roles: ['User'] }
+const category = { id: 'cat-1', name: 'Tools & DIY', description: 'Tools to share' }
+const listing: itemsApi.Listing = {
+  id: 'item-1', ownerId: 'member', categoryId: category.id, categoryName: category.name,
+  title: 'Cordless drill', description: 'A reliable drill for home projects.',
+  condition: 'Good', listingType: 'Borrow', status: 'Available', city: 'Colombo',
+  createdAt: expiresLater(), updatedAt: expiresLater(),
+  hasPhoto: false,
+}
+const publicProfile: profilesApi.PublicProfile = {
+  userId: 'neighbor', displayName: 'Community Maker', bio: 'I share tools.',
+  city: 'Colombo', memberSince: '2026-12-01T00:00:00Z', publicListingCount: 1,
+}
 
 function expiresLater() {
   return new Date(Date.now() + 10 * 60000).toISOString()
@@ -55,6 +95,17 @@ beforeEach(() => {
   vi.mocked(api.refreshBrowserSession).mockRejectedValue(httpError(401))
   vi.mocked(api.fetchProfile).mockResolvedValue(profile)
   vi.mocked(api.startBrowserSession).mockResolvedValue({ accessToken: 'memory-only', accessTokenExpiresAt: expiresLater() })
+  vi.mocked(itemsApi.getCategories).mockResolvedValue([category])
+  vi.mocked(itemsApi.getListings).mockResolvedValue({ items: [listing], page: 1, pageSize: 20, totalCount: 1 })
+  vi.mocked(itemsApi.getListing).mockResolvedValue(listing)
+  vi.mocked(itemsApi.getMyListings).mockResolvedValue({ items: [listing], page: 1, pageSize: 20, totalCount: 1 })
+  vi.mocked(itemsApi.createListing).mockResolvedValue(listing)
+  vi.mocked(itemsApi.getWishlist).mockResolvedValue({ items: [], page: 1, pageSize: 20, totalCount: 0 })
+  vi.mocked(itemsApi.isWishlisted).mockResolvedValue(false)
+  vi.mocked(photo.prepareListingPhoto).mockResolvedValue(new Blob(['png'], { type: 'image/png' }))
+  vi.mocked(profilesApi.getPublicProfile).mockResolvedValue(publicProfile)
+  vi.mocked(profilesApi.getMyPublicProfile).mockResolvedValue({ ...publicProfile, userId: 'member', displayName: 'ShareCircle member', bio: null, city: null })
+  vi.mocked(profilesApi.updateMyPublicProfile).mockResolvedValue({ ...publicProfile, userId: 'member' })
 })
 
 describe('ShareCircle browser authentication', () => {
@@ -175,5 +226,113 @@ describe('ShareCircle browser authentication', () => {
 
     expect(await screen.findByRole('heading', { name: 'Administrator access required' })).toBeInTheDocument()
     expect(api.verifyAdminAccess).not.toHaveBeenCalled()
+  })
+})
+
+describe('item discovery and listing management', () => {
+  it('lets visitors search public listings and read item details', async () => {
+    const user = open('/listings')
+    expect(await screen.findByRole('heading', { name: 'Cordless drill' })).toBeInTheDocument()
+    await user.type(screen.getByLabelText('Search'), 'drill')
+    await user.selectOptions(screen.getByLabelText('Category'), category.id)
+    await user.click(screen.getByRole('button', { name: 'Apply filters' }))
+
+    await waitFor(() => expect(vi.mocked(itemsApi.getListings).mock.lastCall?.[0].get('search')).toBe('drill'))
+    expect(vi.mocked(itemsApi.getListings).mock.lastCall?.[0].get('categoryId')).toBe(category.id)
+    await user.click(screen.getByRole('link', { name: 'Cordless drill' }))
+    expect(await screen.findByText('A reliable drill for home projects.')).toBeInTheDocument()
+    expect(api.startBrowserSession).not.toHaveBeenCalled()
+  })
+
+  it('returns a visitor to listing creation after login and sends the owner token', async () => {
+    const user = open('/listings/new')
+    await fillLogin(user)
+    expect(await screen.findByRole('heading', { name: 'List an item' })).toBeInTheDocument()
+    await user.type(await screen.findByLabelText('Title'), 'Cordless drill')
+    await user.type(screen.getByLabelText('Description'), 'A reliable drill for home projects.')
+    await user.selectOptions(screen.getByLabelText('Category'), category.id)
+    await user.type(screen.getByLabelText('City'), 'Colombo')
+    await user.click(screen.getByRole('button', { name: /Create listing/ }))
+
+    await waitFor(() => expect(itemsApi.createListing).toHaveBeenCalledWith('memory-only', expect.objectContaining({
+      categoryId: category.id, title: 'Cordless drill', city: 'Colombo', isAvailable: true,
+    })))
+    expect(await screen.findByRole('heading', { name: 'Cordless drill' })).toBeInTheDocument()
+    expect(screen.getByTestId('route')).toHaveTextContent('/listings/item-1')
+    expect(localStorage.length).toBe(0)
+  })
+
+  it('archives an owned listing after confirmation', async () => {
+    vi.mocked(api.refreshBrowserSession).mockResolvedValue({ accessToken: 'restored', accessTokenExpiresAt: expiresLater() })
+    vi.mocked(itemsApi.getMyListings)
+      .mockResolvedValueOnce({ items: [listing], page: 1, pageSize: 20, totalCount: 1 })
+      .mockResolvedValueOnce({ items: [{ ...listing, status: 'Archived' }], page: 1, pageSize: 20, totalCount: 1 })
+    const confirm = vi.spyOn(window, 'confirm').mockReturnValue(true)
+    const user = open('/listings/mine')
+    await user.click(await screen.findByRole('button', { name: 'Archive Cordless drill' }))
+
+    await waitFor(() => expect(itemsApi.archiveListing).toHaveBeenCalledWith('restored', 'item-1'))
+    expect(await screen.findByText('Archived')).toBeInTheDocument()
+    confirm.mockRestore()
+  })
+
+  it('saves another member’s item and opens the private wishlist', async () => {
+    vi.mocked(api.refreshBrowserSession).mockResolvedValue({ accessToken: 'restored', accessTokenExpiresAt: expiresLater() })
+    const neighborItem = { ...listing, ownerId: 'neighbor' }
+    vi.mocked(itemsApi.getListing).mockResolvedValue(neighborItem)
+    vi.mocked(itemsApi.getWishlist).mockResolvedValue({ items: [neighborItem], page: 1, pageSize: 20, totalCount: 1 })
+    const user = open('/listings/item-1')
+
+    await user.click(await screen.findByRole('button', { name: 'Save to wishlist' }))
+    expect(itemsApi.saveToWishlist).toHaveBeenCalledWith('restored', 'item-1')
+    expect(await screen.findByRole('button', { name: 'Remove from wishlist' })).toBeInTheDocument()
+    await user.click(screen.getByRole('link', { name: 'Wishlist' }))
+    expect(await screen.findByRole('heading', { name: 'My wishlist' })).toBeInTheDocument()
+    expect(await screen.findByRole('link', { name: 'Cordless drill' })).toBeInTheDocument()
+    expect(itemsApi.getWishlist).toHaveBeenCalledWith('restored', 1)
+  })
+
+  it('adds a photo to an owned listing from the edit page', async () => {
+    vi.mocked(api.refreshBrowserSession).mockResolvedValue({ accessToken: 'restored', accessTokenExpiresAt: expiresLater() })
+    vi.mocked(itemsApi.getListing).mockResolvedValueOnce(listing).mockResolvedValueOnce({ ...listing, hasPhoto: true })
+    const user = open('/listings/item-1/edit')
+
+    const fileInput = await screen.findByLabelText('Choose photo') as HTMLInputElement
+    await user.upload(fileInput, new File(['image'], 'drill.jpg', { type: 'image/jpeg' }))
+    expect(fileInput.files).toHaveLength(1)
+    expect(fileInput.files![0].size).toBeGreaterThan(0)
+    await user.click(screen.getByRole('button', { name: 'Add photo' }))
+    await waitFor(() => expect(photo.prepareListingPhoto).toHaveBeenCalledOnce())
+    await waitFor(() => expect(itemsApi.uploadListingPhoto).toHaveBeenCalledWith('restored', 'item-1', expect.any(Blob)))
+    expect(await screen.findByText('Photo saved. It is now visible on your public listing.')).toBeInTheDocument()
+    expect(screen.getByRole('img', { name: 'Photo of Cordless drill' })).toBeInTheDocument()
+  })
+
+  it('shows a public member profile and their listings without account contact details', async () => {
+    vi.mocked(itemsApi.getListings).mockResolvedValue({ items: [{ ...listing, ownerId: 'neighbor' }], page: 1, pageSize: 20, totalCount: 1 })
+    open('/members/neighbor')
+
+    expect(await screen.findByRole('heading', { name: 'Community Maker' })).toBeInTheDocument()
+    expect(await screen.findByRole('link', { name: 'Cordless drill' })).toBeInTheDocument()
+    expect(screen.getByText('I share tools.')).toBeInTheDocument()
+    expect(screen.queryByText(email)).not.toBeInTheDocument()
+    expect(profilesApi.getPublicProfile).toHaveBeenCalledWith('neighbor')
+    expect(vi.mocked(itemsApi.getListings).mock.lastCall?.[0].get('ownerId')).toBe('neighbor')
+  })
+
+  it('lets a signed-in member choose their public details', async () => {
+    vi.mocked(api.refreshBrowserSession).mockResolvedValue({ accessToken: 'restored', accessTokenExpiresAt: expiresLater() })
+    vi.mocked(profilesApi.getPublicProfile).mockResolvedValue({ ...publicProfile, userId: 'member' })
+    const user = open('/profile/edit')
+    await user.type(await screen.findByLabelText('Public display name'), 'Community Maker')
+    await user.type(screen.getByLabelText('City'), 'Colombo')
+    await user.type(screen.getByLabelText('Short bio'), 'I share tools.')
+    await user.click(screen.getByRole('button', { name: 'Save public profile' }))
+
+    expect(profilesApi.updateMyPublicProfile).toHaveBeenCalledWith('restored', {
+      displayName: 'Community Maker', city: 'Colombo', bio: 'I share tools.',
+    })
+    expect(await screen.findByRole('heading', { name: 'Community Maker' })).toBeInTheDocument()
+    expect(screen.getByTestId('route')).toHaveTextContent('/members/member')
   })
 })

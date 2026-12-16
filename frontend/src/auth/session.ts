@@ -12,6 +12,7 @@ export interface Onboarding {
 interface AuthContextValue {
   status: 'checking' | 'anonymous' | 'authenticated' | 'unavailable'
   profile: Profile | null
+  accessToken: string | null
   sessionNotice: string | undefined
   onboarding: Onboarding | null
   onboardingEnd: { email: string; notice: string } | null

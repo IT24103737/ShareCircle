@@ -25,6 +25,14 @@ public class ApplicationDbContext
 
     public DbSet<RefreshToken> RefreshTokens => Set<RefreshToken>();
 
+    public DbSet<ItemCategory> ItemCategories => Set<ItemCategory>();
+
+    public DbSet<ItemListing> ItemListings => Set<ItemListing>();
+
+    public DbSet<WishlistEntry> WishlistEntries => Set<WishlistEntry>();
+
+    public DbSet<ListingPhoto> ListingPhotos => Set<ListingPhoto>();
+
     // Call within a transaction to serialize session issuance with password changes.
     internal async Task<ApplicationUser?> LockUserAsync(Guid userId, CancellationToken cancellationToken)
     {
