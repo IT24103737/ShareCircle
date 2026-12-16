@@ -13,15 +13,18 @@ public class AuthService : IAuthService
     private readonly UserManager<ApplicationUser> _userManager;
     private readonly ApplicationDbContext _context;
     private readonly IOnboardingSessionService _onboarding;
+    private readonly IJwtTokenService _jwtTokens;
 
     public AuthService(
         UserManager<ApplicationUser> userManager,
         ApplicationDbContext context,
-        IOnboardingSessionService onboarding)
+        IOnboardingSessionService onboarding,
+        IJwtTokenService jwtTokens)
     {
         _userManager = userManager;
         _context = context;
         _onboarding = onboarding;
+        _jwtTokens = jwtTokens;
     }
 
     public async Task<RegisterResponse> RegisterAsync(
@@ -108,40 +111,48 @@ public class AuthService : IAuthService
         return await CreateOnboardingResponseAsync(user);
     }
 
+    public async Task<LoginResponse> LoginAsync(LoginRequest request)
+    {
+        var user = await ValidateCredentialsAsync(request);
+
+        if (user?.Email is null ||
+            !(await _userManager.ResetAccessFailedCountAsync(user)).Succeeded)
+        {
+            return new LoginResponse
+            {
+                Message = "Invalid email or password."
+            };
+        }
+
+        if (!user.EmailConfirmed || !user.PhoneNumberConfirmed)
+        {
+            return new LoginResponse
+            {
+                Message = "Please complete account verification.",
+                EmailVerificationRequired = !user.EmailConfirmed,
+                PhoneVerificationRequired = !user.PhoneNumberConfirmed
+            };
+        }
+
+        var roles = await _userManager.GetRolesAsync(user);
+        var accessToken = _jwtTokens.CreateAccessToken(user.Id, user.Email, roles);
+
+        return new LoginResponse
+        {
+            Succeeded = true,
+            Message = "Login successful.",
+            AccessToken = accessToken.Token,
+            AccessTokenExpiresAt = accessToken.ExpiresAt
+        };
+    }
+
     public async Task<RegisterResponse> ResumeOnboardingAsync(
         LoginRequest request,
         CancellationToken cancellationToken = default)
     {
-        var user = await _userManager.FindByEmailAsync(
-            request.Email.Trim());
+        var user = await ValidateCredentialsAsync(request);
 
-        if (user is null || !user.IsActive)
-        {
-            return ResumeFailed();
-        }
-
-        if (await _userManager.IsLockedOutAsync(user))
-        {
-            return ResumeFailed();
-        }
-
-        var passwordValid =
-            await _userManager.CheckPasswordAsync(
-                user,
-                request.Password);
-
-        if (!passwordValid)
-        {
-            if (await _userManager.GetLockoutEnabledAsync(user))
-            {
-                await _userManager.AccessFailedAsync(user);
-            }
-
-            return ResumeFailed();
-        }
-
-        if (user.EmailConfirmed &&
-            user.PhoneNumberConfirmed)
+        if (user is null || (user.EmailConfirmed && user.PhoneNumberConfirmed))
         {
             return ResumeFailed();
         }
@@ -157,6 +168,39 @@ public class AuthService : IAuthService
         return await CreateOnboardingResponseAsync(
             user,
             cancellationToken);
+    }
+
+    private async Task<ApplicationUser?> ValidateCredentialsAsync(LoginRequest request)
+    {
+        var user = await _userManager.FindByEmailAsync(
+            request.Email.Trim());
+
+        if (user is null || !user.IsActive)
+        {
+            return null;
+        }
+
+        if (await _userManager.IsLockedOutAsync(user))
+        {
+            return null;
+        }
+
+        var passwordValid =
+            await _userManager.CheckPasswordAsync(
+                user,
+                request.Password);
+
+        if (!passwordValid)
+        {
+            if (await _userManager.GetLockoutEnabledAsync(user))
+            {
+                await _userManager.AccessFailedAsync(user);
+            }
+
+            return null;
+        }
+
+        return user;
     }
 
     private async Task<RegisterResponse>

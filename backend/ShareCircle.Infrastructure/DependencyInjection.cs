@@ -24,6 +24,21 @@ public static class DependencyInjection
         services.AddDbContext<ApplicationDbContext>(options =>
             options.UseNpgsql(connectionString));
 
+        services.AddOptions<JwtSettings>()
+            .Bind(configuration.GetSection(JwtSettings.SectionName))
+            .Validate(settings =>
+                !string.IsNullOrWhiteSpace(settings.SecretKey) &&
+                Convert.TryFromBase64String(settings.SecretKey, stackalloc byte[32], out var bytesWritten) &&
+                bytesWritten == 32,
+                "Jwt:SecretKey must be a Base64-encoded 32-byte key.")
+            .Validate(settings =>
+                !string.IsNullOrWhiteSpace(settings.Issuer) &&
+                !string.IsNullOrWhiteSpace(settings.Audience) &&
+                settings.AccessTokenExpirationMinutes > 0,
+                "JWT issuer, audience and a positive access token lifetime are required.")
+            .ValidateOnStart();
+        services.AddSingleton<IJwtTokenService, JwtTokenService>();
+
         // Register Data Protection services
         services.AddDataProtection();
 

@@ -1,4 +1,5 @@
-﻿using Microsoft.AspNetCore.Hosting;
+﻿using System.Security.Cryptography;
+using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.AspNetCore.TestHost;
 using Microsoft.EntityFrameworkCore;
@@ -18,6 +19,8 @@ public class ShareCircleApiFactory
     public TestEmailService EmailService { get; } = new();
 
     public TestSmsService SmsService { get; } = new();
+
+    internal byte[] JwtSigningKey { get; } = RandomNumberGenerator.GetBytes(32);
 
     public ShareCircleApiFactory(DatabaseFixture database)
     {
@@ -40,6 +43,8 @@ public class ShareCircleApiFactory
 
             ["Otp:SecretKey"] =
                 Convert.ToBase64String(new byte[32]),
+
+            ["Jwt:SecretKey"] = Convert.ToBase64String(JwtSigningKey),
 
             ["Identity:SeedRoles"] = "true",
 

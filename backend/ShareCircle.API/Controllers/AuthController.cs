@@ -49,6 +49,24 @@ public class AuthController : ControllerBase
     }
 
     [AllowAnonymous]
+    [HttpPost("login")]
+    public async Task<ActionResult<LoginResponse>> Login([FromBody] LoginRequest request)
+    {
+        var response = await _authService.LoginAsync(request);
+        if (response.Succeeded)
+        {
+            return Ok(response);
+        }
+
+        if (response.EmailVerificationRequired || response.PhoneVerificationRequired)
+        {
+            return StatusCode(StatusCodes.Status403Forbidden, response);
+        }
+
+        return Unauthorized(response);
+    }
+
+    [AllowAnonymous]
     [HttpPost("onboarding/resume")]
     public async Task<IActionResult> ResumeOnboarding(
         [FromBody] LoginRequest request,

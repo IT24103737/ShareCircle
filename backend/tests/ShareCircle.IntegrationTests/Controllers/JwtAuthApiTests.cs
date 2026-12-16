@@ -1,0 +1,358 @@
+using System.Net;
+using System.Net.Http.Headers;
+using System.Net.Http.Json;
+using System.Security.Cryptography;
+using System.Text.Json;
+using Microsoft.AspNetCore.Identity;
+using Microsoft.AspNetCore.Mvc.Testing;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.IdentityModel.JsonWebTokens;
+using Microsoft.IdentityModel.Tokens;
+using ShareCircle.Application.DTOs.Auth;
+using ShareCircle.Domain.Constants;
+using ShareCircle.Infrastructure.Identity;
+using ShareCircle.IntegrationTests.Fixtures;
+using Xunit;
+
+namespace ShareCircle.IntegrationTests.Controllers;
+
+[Collection("Database Integration")]
+public class JwtAuthApiTests : IClassFixture<DatabaseFixture>, IAsyncLifetime
+{
+    private const string LoginPath = "/api/auth/login";
+    private const string MePath = "/api/users/me";
+    private const string AdminPath = "/api/users/admin/check";
+    private const string TestPassword = "TestPassword@123";
+
+    private readonly DatabaseFixture _database;
+    private readonly ShareCircleApiFactory _factory;
+    private readonly HttpClient _client;
+    private readonly List<Guid> _createdUserIds = [];
+
+    public JwtAuthApiTests(DatabaseFixture database)
+    {
+        _database = database;
+        _factory = new ShareCircleApiFactory(database);
+        _client = _factory.CreateClient(new WebApplicationFactoryClientOptions
+        {
+            BaseAddress = new Uri("https://localhost"),
+            AllowAutoRedirect = false
+        });
+    }
+
+    public Task InitializeAsync() => Task.CompletedTask;
+
+    public async Task DisposeAsync()
+    {
+        _client.Dispose();
+        await _factory.DisposeAsync();
+
+        if (_createdUserIds.Count > 0)
+        {
+            await using var context = _database.CreateContext();
+            await context.Users.Where(user => _createdUserIds.Contains(user.Id)).ExecuteDeleteAsync();
+        }
+    }
+
+    [Fact]
+    public async Task Login_ValidCredentials_IssuesAccessTokenAndResetsFailedAttempts()
+    {
+        var user = await CreateUserAsync();
+        using var failedLogin = await LoginAsync(user.Email!, "IncorrectPassword@123");
+        Assert.Equal(HttpStatusCode.Unauthorized, failedLogin.StatusCode);
+
+        var login = await SignInAsync(user);
+        var jwt = new JsonWebToken(login.AccessToken!);
+
+        Assert.Equal(SecurityAlgorithms.HmacSha256, jwt.Alg);
+        Assert.Equal("ShareCircle.API", jwt.Issuer);
+        Assert.Equal("ShareCircle.Client", Assert.Single(jwt.Audiences));
+        Assert.Equal(user.Id.ToString(), jwt.Subject);
+        Assert.Equal(user.Email, jwt.GetClaim(JwtRegisteredClaimNames.Email).Value);
+        Assert.Equal(Roles.User, jwt.GetClaim("role").Value);
+        Assert.True(Guid.TryParse(jwt.Id, out _));
+        Assert.Equal(TimeSpan.FromMinutes(15), jwt.ValidTo - jwt.IssuedAt);
+        Assert.Equal(login.AccessTokenExpiresAt?.UtcDateTime, jwt.ValidTo);
+
+        var nextLogin = await SignInAsync(user);
+        Assert.NotEqual(jwt.Id, new JsonWebToken(nextLogin.AccessToken!).Id);
+
+        await using var context = _database.CreateContext();
+        var savedUser = await context.Users.SingleAsync(candidate => candidate.Id == user.Id);
+        Assert.Equal(0, savedUser.AccessFailedCount);
+    }
+
+    [Theory]
+    [InlineData("unknown")]
+    [InlineData("wrong-password")]
+    [InlineData("inactive")]
+    [InlineData("locked")]
+    [InlineData("unverified-wrong-password")]
+    public async Task Login_CredentialFailure_ReturnsGenericUnauthorizedResponse(string scenario)
+    {
+        var user = scenario == "unknown"
+            ? null
+            : await CreateUserAsync(
+                emailConfirmed: scenario != "unverified-wrong-password",
+                active: scenario != "inactive",
+                locked: scenario == "locked");
+        var email = user?.Email ?? $"{Guid.NewGuid():N}@example.com";
+        var password = scenario is "wrong-password" or "unverified-wrong-password"
+            ? "IncorrectPassword@123"
+            : TestPassword;
+
+        using var response = await LoginAsync(email, password);
+
+        Assert.Equal(HttpStatusCode.Unauthorized, response.StatusCode);
+        var result = await ReadFailedLoginAsync(response);
+        Assert.Equal("Invalid email or password.", result.Message);
+        Assert.False(result.EmailVerificationRequired);
+        Assert.False(result.PhoneVerificationRequired);
+    }
+
+    [Theory]
+    [InlineData(false, false)]
+    [InlineData(false, true)]
+    [InlineData(true, false)]
+    public async Task Login_CorrectCredentialsWithIncompleteVerification_ReturnsForbidden(
+        bool emailConfirmed,
+        bool phoneConfirmed)
+    {
+        var user = await CreateUserAsync(emailConfirmed, phoneConfirmed);
+
+        using var response = await LoginAsync(user.Email!);
+
+        Assert.Equal(HttpStatusCode.Forbidden, response.StatusCode);
+        var result = await ReadFailedLoginAsync(response);
+        Assert.Equal(!emailConfirmed, result.EmailVerificationRequired);
+        Assert.Equal(!phoneConfirmed, result.PhoneVerificationRequired);
+    }
+
+    [Fact]
+    public async Task Login_TooManyWrongPasswords_LocksAccount()
+    {
+        var user = await CreateUserAsync();
+
+        for (var attempt = 0; attempt < 5; attempt++)
+        {
+            using var wrongPassword = await LoginAsync(user.Email!, "IncorrectPassword@123");
+            Assert.Equal(HttpStatusCode.Unauthorized, wrongPassword.StatusCode);
+        }
+
+        using var correctPassword = await LoginAsync(user.Email!);
+        Assert.Equal(HttpStatusCode.Unauthorized, correctPassword.StatusCode);
+        await ReadFailedLoginAsync(correctPassword);
+
+        await using var context = _database.CreateContext();
+        var savedUser = await context.Users.SingleAsync(candidate => candidate.Id == user.Id);
+        Assert.True(savedUser.LockoutEnd > DateTimeOffset.UtcNow);
+    }
+
+    [Fact]
+    public async Task Login_InvalidBody_IsBadRequestAndUsesAuthRateLimit()
+    {
+        for (var attempt = 0; attempt < 30; attempt++)
+        {
+            using var response = await LoginAsync("invalid-email", "");
+            Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+        }
+
+        using var rateLimited = await LoginAsync("invalid-email", "");
+        Assert.Equal(HttpStatusCode.TooManyRequests, rateLimited.StatusCode);
+    }
+
+    [Theory]
+    [InlineData(MePath)]
+    [InlineData(AdminPath)]
+    public async Task ProtectedEndpoint_MissingToken_ReturnsBearerChallenge(string path)
+    {
+        using var response = await _client.GetAsync(path);
+
+        Assert.Equal(HttpStatusCode.Unauthorized, response.StatusCode);
+        Assert.Equal("Bearer", Assert.Single(response.Headers.WwwAuthenticate).Scheme);
+    }
+
+    [Theory]
+    [InlineData("malformed")]
+    [InlineData("expired")]
+    [InlineData("wrong-issuer")]
+    [InlineData("wrong-audience")]
+    [InlineData("wrong-algorithm")]
+    [InlineData("tampered")]
+    public async Task Me_InvalidAccessToken_ReturnsUnauthorized(string failure)
+    {
+        var user = await CreateUserAsync();
+        var token = CreateInvalidToken(user, failure);
+        _client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", token);
+
+        using var response = await _client.GetAsync(MePath);
+
+        Assert.Equal(HttpStatusCode.Unauthorized, response.StatusCode);
+    }
+
+    [Fact]
+    public async Task Me_ValidAccessToken_ReturnsCurrentUser()
+    {
+        var user = await CreateUserAsync();
+        await SignInAsync(user);
+
+        using var response = await _client.GetAsync(MePath);
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        Assert.True(response.Headers.CacheControl?.NoStore);
+        var profile = await response.Content.ReadFromJsonAsync<JsonElement>();
+        Assert.Equal(user.Id, profile.GetProperty("userId").GetGuid());
+        Assert.Equal(user.Email, profile.GetProperty("email").GetString());
+        Assert.Equal(user.FirstName, profile.GetProperty("firstName").GetString());
+        Assert.Equal(user.LastName, profile.GetProperty("lastName").GetString());
+        Assert.Equal(Roles.User, Assert.Single(profile.GetProperty("roles").EnumerateArray()).GetString());
+    }
+
+    [Theory]
+    [InlineData(false, HttpStatusCode.Forbidden, HttpStatusCode.OK)]
+    [InlineData(true, HttpStatusCode.OK, HttpStatusCode.Forbidden)]
+    public async Task AdminCheck_UsesCurrentRolesWithTheSameAccessToken(
+        bool isAdmin,
+        HttpStatusCode initialStatus,
+        HttpStatusCode changedStatus)
+    {
+        var user = await CreateUserAsync(admin: isAdmin);
+        await SignInAsync(user);
+        using var initial = await _client.GetAsync(AdminPath);
+        Assert.Equal(initialStatus, initial.StatusCode);
+
+        using var scope = _factory.Services.CreateScope();
+        var manager = scope.ServiceProvider.GetRequiredService<UserManager<ApplicationUser>>();
+        var currentUser = await manager.FindByIdAsync(user.Id.ToString());
+        Assert.NotNull(currentUser);
+        var roleChange = isAdmin
+            ? await manager.RemoveFromRoleAsync(currentUser, Roles.Admin)
+            : await manager.AddToRoleAsync(currentUser, Roles.Admin);
+        Assert.True(roleChange.Succeeded);
+
+        using var changed = await _client.GetAsync(AdminPath);
+        Assert.Equal(changedStatus, changed.StatusCode);
+    }
+
+    [Theory]
+    [InlineData("disabled")]
+    [InlineData("deleted")]
+    [InlineData("email-unconfirmed")]
+    [InlineData("phone-unconfirmed")]
+    public async Task Me_AccountBecomesIneligible_RejectsPreviouslyIssuedToken(string change)
+    {
+        var user = await CreateUserAsync();
+        await SignInAsync(user);
+
+        using var scope = _factory.Services.CreateScope();
+        var manager = scope.ServiceProvider.GetRequiredService<UserManager<ApplicationUser>>();
+        var currentUser = await manager.FindByIdAsync(user.Id.ToString());
+        Assert.NotNull(currentUser);
+        currentUser.IsActive = change != "disabled";
+        currentUser.EmailConfirmed = change != "email-unconfirmed";
+        currentUser.PhoneNumberConfirmed = change != "phone-unconfirmed";
+        var update = change == "deleted"
+            ? await manager.DeleteAsync(currentUser)
+            : await manager.UpdateAsync(currentUser);
+        Assert.True(update.Succeeded);
+
+        using var response = await _client.GetAsync(MePath);
+        Assert.Equal(HttpStatusCode.Unauthorized, response.StatusCode);
+    }
+
+    private async Task<ApplicationUser> CreateUserAsync(
+        bool emailConfirmed = true,
+        bool phoneConfirmed = true,
+        bool active = true,
+        bool locked = false,
+        bool admin = false)
+    {
+        using var scope = _factory.Services.CreateScope();
+        var manager = scope.ServiceProvider.GetRequiredService<UserManager<ApplicationUser>>();
+        var userId = Guid.NewGuid();
+        var email = $"{userId:N}@example.com";
+        var user = new ApplicationUser
+        {
+            Id = userId,
+            Email = email,
+            UserName = email,
+            FirstName = "Test",
+            LastName = "Member",
+            PhoneNumber = $"+1202{RandomNumberGenerator.GetInt32(1000000, 10000000)}",
+            EmailConfirmed = emailConfirmed,
+            PhoneNumberConfirmed = phoneConfirmed,
+            IsActive = active,
+            LockoutEnd = locked ? DateTimeOffset.UtcNow.AddMinutes(15) : null
+        };
+
+        _createdUserIds.Add(userId);
+        Assert.True((await manager.CreateAsync(user, TestPassword)).Succeeded);
+        Assert.True((await manager.AddToRoleAsync(user, Roles.User)).Succeeded);
+        if (admin)
+        {
+            Assert.True((await manager.AddToRoleAsync(user, Roles.Admin)).Succeeded);
+        }
+
+        return user;
+    }
+
+    private Task<HttpResponseMessage> LoginAsync(string email, string password = TestPassword)
+    {
+        return _client.PostAsJsonAsync(LoginPath, new LoginRequest { Email = email, Password = password });
+    }
+
+    private async Task<LoginResponse> SignInAsync(ApplicationUser user)
+    {
+        using var response = await LoginAsync(user.Email!);
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        Assert.True(response.Headers.CacheControl?.NoStore);
+        var result = await response.Content.ReadFromJsonAsync<LoginResponse>();
+        Assert.NotNull(result);
+        Assert.True(result.Succeeded);
+        Assert.True(!string.IsNullOrWhiteSpace(result.AccessToken));
+        _client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", result.AccessToken);
+        return result;
+    }
+
+    private static async Task<LoginResponse> ReadFailedLoginAsync(HttpResponseMessage response)
+    {
+        var result = await response.Content.ReadFromJsonAsync<LoginResponse>();
+        Assert.NotNull(result);
+        Assert.False(result.Succeeded);
+        Assert.True(result.AccessToken is null);
+        Assert.Null(result.AccessTokenExpiresAt);
+        return result;
+    }
+
+    private string CreateInvalidToken(ApplicationUser user, string failure)
+    {
+        if (failure == "malformed")
+        {
+            return "malformed-token";
+        }
+
+        var now = DateTime.UtcNow;
+        var token = new JsonWebTokenHandler().CreateToken(new SecurityTokenDescriptor
+        {
+            Issuer = failure == "wrong-issuer" ? "Other.API" : "ShareCircle.API",
+            Audience = failure == "wrong-audience" ? "Other.Client" : "ShareCircle.Client",
+            IssuedAt = now.AddMinutes(-2),
+            NotBefore = now.AddMinutes(-2),
+            Expires = failure == "expired" ? now.AddMinutes(-1) : now.AddMinutes(15),
+            Claims = new Dictionary<string, object> { [JwtRegisteredClaimNames.Sub] = user.Id.ToString() },
+            SigningCredentials = new SigningCredentials(
+                new SymmetricSecurityKey(_factory.JwtSigningKey),
+                failure == "wrong-algorithm" ? SecurityAlgorithms.HmacSha256Signature : SecurityAlgorithms.HmacSha256)
+        });
+
+        if (failure == "tampered")
+        {
+            var signatureStart = token.LastIndexOf('.') + 1;
+            var replacement = token[signatureStart] == 'A' ? 'B' : 'A';
+            token = token[..signatureStart] + replacement + token[(signatureStart + 1)..];
+        }
+
+        return token;
+    }
+}
