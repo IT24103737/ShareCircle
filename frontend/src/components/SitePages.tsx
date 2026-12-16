@@ -1,0 +1,163 @@
+import { ArrowRight, LogOut, ShieldCheck, UserRound } from 'lucide-react'
+import { useEffect, useState } from 'react'
+import { Link, Navigate, Outlet, useLocation } from 'react-router-dom'
+import { readAuthError } from '../auth/api'
+import { returnPath } from '../auth/navigation'
+import { useAuth } from '../auth/session'
+import { Brand, FormMessages } from './AuthLayout'
+
+export function HomePage() {
+  const { status } = useAuth()
+  const authenticated = status === 'authenticated'
+
+  return (
+    <div className="page">
+      <header className="site-header">
+        <Brand />
+        <nav aria-label="Account" className="header-actions">
+          {authenticated ? <Link className="header-link" to="/dashboard">Dashboard</Link> : (
+            <>
+              <Link className="header-link" to="/login">Log in</Link>
+              <Link className="button button-outline" to="/register">Join ShareCircle</Link>
+            </>
+          )}
+        </nav>
+      </header>
+      <main className="hero-layout">
+        <section className="hero-copy">
+          <h1><span>Share more.</span><br /><em>Waste less.</em></h1>
+          <p>Borrow, lend, donate, and exchange everyday things with people near you.</p>
+          <Link className="button button-primary" to={authenticated ? '/dashboard' : '/register'}>
+            {authenticated ? 'Open dashboard' : 'Get started'} <ArrowRight size={19} aria-hidden="true" />
+          </Link>
+        </section>
+        <div className="community-photo hero-photo" role="img" aria-label="Neighbors sharing a toolbox over a garden fence" />
+      </main>
+    </div>
+  )
+}
+
+export function GuestRoute() {
+  const { status } = useAuth()
+  const location = useLocation()
+  if (status === 'checking') return <SessionStatus title="Checking your session…" />
+  if (status === 'authenticated') return <Navigate to={returnPath(location.state)} replace />
+  return <Outlet />
+}
+
+export function ProtectedRoute() {
+  const { status, retrySession, sessionNotice } = useAuth()
+  const location = useLocation()
+  const [retrying, setRetrying] = useState(false)
+
+  if (status === 'checking') return <SessionStatus title="Checking your session…" />
+  if (status === 'unavailable') return <SessionStatus title="We couldn’t check your session">
+    <button className="button button-primary" type="button" disabled={retrying} onClick={async () => {
+      setRetrying(true)
+      try { await retrySession() } finally { setRetrying(false) }
+    }}>{retrying ? 'Checking…' : 'Try again'}</button>
+  </SessionStatus>
+  if (status === 'anonymous') {
+    return <Navigate to="/login" replace state={{ from: `${location.pathname}${location.search}${location.hash}`, notice: sessionNotice }} />
+  }
+  return <Outlet />
+}
+
+function SessionStatus({ title, children }: { title: string; children?: React.ReactNode }) {
+  return <div className="page">
+    <header className="site-header"><Brand /></header>
+    <main className="status-layout">
+      <h1>{title}</h1>
+      {children}
+    </main>
+  </div>
+}
+
+function AccountLayout() {
+  const { signOut } = useAuth()
+  const [busy, setBusy] = useState(false)
+  const [errors, setErrors] = useState<string[]>([])
+
+  async function logout() {
+    setErrors([])
+    setBusy(true)
+    try {
+      await signOut()
+    } catch (error) {
+      setErrors(readAuthError(error, 'Unable to log out. Please try again.').messages)
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  return <div className="page">
+    <header className="site-header">
+      <Brand />
+      <button className="button button-outline" type="button" onClick={logout} disabled={busy}>
+        <LogOut size={17} aria-hidden="true" /> {busy ? 'Logging out…' : 'Log out'}
+      </button>
+    </header>
+    <main className="account-layout">
+      <FormMessages errors={errors} />
+      <Outlet />
+    </main>
+  </div>
+}
+
+export { AccountLayout }
+
+export function DashboardPage() {
+  const { profile } = useAuth()
+  if (!profile) return null
+
+  return <>
+    <h1>Welcome, {profile.firstName}</h1>
+    <section className="account-card" aria-labelledby="profile-heading">
+      <div className="account-icon"><UserRound size={24} aria-hidden="true" /></div>
+      <h2 id="profile-heading">Your account</h2>
+      <dl className="account-details">
+        <div><dt>Name</dt><dd>{profile.firstName} {profile.lastName}</dd></div>
+        <div><dt>Email</dt><dd>{profile.email}</dd></div>
+      </dl>
+      {profile.roles.includes('Admin') && <Link className="text-link" to="/admin">Administration <ArrowRight size={15} aria-hidden="true" /></Link>}
+    </section>
+  </>
+}
+
+export function AdminRoute() {
+  const { profile } = useAuth()
+  if (!profile?.roles.includes('Admin')) {
+    return <>
+      <h1>Administrator access required</h1>
+      <Link className="text-link" to="/dashboard">Back to dashboard</Link>
+    </>
+  }
+  return <AdminPage />
+}
+
+function AdminPage() {
+  const { checkAdmin } = useAuth()
+  const [result, setResult] = useState<'loading' | 'allowed' | 'denied'>('loading')
+
+  useEffect(() => {
+    let active = true
+    void checkAdmin().then(
+      () => { if (active) setResult('allowed') },
+      () => { if (active) setResult('denied') },
+    )
+    return () => { active = false }
+  }, [checkAdmin])
+
+  return <>
+    <h1>Administration</h1>
+    <section className="account-card">
+      <div className="account-icon"><ShieldCheck size={24} aria-hidden="true" /></div>
+      <p role="status">{result === 'loading' ? 'Checking access…' : result === 'allowed' ? 'Administrator access confirmed.' : 'Unable to confirm administrator access.'}</p>
+      <Link className="text-link" to="/dashboard">Back to dashboard</Link>
+    </section>
+  </>
+}
+
+export function NotFoundPage() {
+  return <SessionStatus title="Page not found"><Link className="text-link" to="/">Back to home</Link></SessionStatus>
+}

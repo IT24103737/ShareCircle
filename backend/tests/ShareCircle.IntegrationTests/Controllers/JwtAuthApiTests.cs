@@ -10,6 +10,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.IdentityModel.JsonWebTokens;
 using Microsoft.IdentityModel.Tokens;
+using Microsoft.Net.Http.Headers;
 using ShareCircle.Application.DTOs.Auth;
 using ShareCircle.Domain.Constants;
 using ShareCircle.Infrastructure.Identity;
@@ -454,6 +455,78 @@ public class JwtAuthApiTests : IClassFixture<DatabaseFixture>, IAsyncLifetime
 
         using var access = await GetProfileAsync(login.AccessToken!);
         Assert.Equal(HttpStatusCode.Unauthorized, access.StatusCode);
+    }
+
+    [Fact]
+    public async Task BrowserSession_RotatesCookieWithoutExposingRefreshTokenAndRevokesOnLogout()
+    {
+        var user = await CreateUserAsync();
+        _client.DefaultRequestHeaders.Add("X-ShareCircle-Browser", "1");
+        _client.DefaultRequestHeaders.Add("Sec-Fetch-Site", "same-origin");
+
+        using var login = await _client.PostAsJsonAsync("/api/auth/browser/login",
+            new LoginRequest { Email = user.Email!, Password = TestPassword });
+        var loginAccess = await ReadBrowserAccessTokenAsync(login);
+        var originalCookie = ReadBrowserCookie(login);
+        Assert.True(originalCookie.Expires > DateTimeOffset.UtcNow);
+
+        using var refresh = await _client.PostAsync("/api/auth/browser/refresh", null);
+        var renewedAccess = await ReadBrowserAccessTokenAsync(refresh);
+        var renewedCookie = ReadBrowserCookie(refresh);
+        Assert.True(originalCookie.Value != renewedCookie.Value);
+        Assert.Equal(originalCookie.Expires, renewedCookie.Expires);
+        using var authenticated = await GetProfileAsync(renewedAccess);
+        Assert.Equal(HttpStatusCode.OK, authenticated.StatusCode);
+
+        using var logout = await _client.PostAsync("/api/auth/browser/logout", null);
+        Assert.Equal(HttpStatusCode.NoContent, logout.StatusCode);
+        Assert.True(ReadBrowserCookie(logout).Expires <= DateTimeOffset.UtcNow);
+
+        using var loggedOut = await _client.PostAsync("/api/auth/browser/refresh", null);
+        Assert.Equal(HttpStatusCode.Unauthorized, loggedOut.StatusCode);
+        using var revoked = await GetProfileAsync(loginAccess);
+        Assert.Equal(HttpStatusCode.Unauthorized, revoked.StatusCode);
+    }
+
+    [Theory]
+    [InlineData("login")]
+    [InlineData("refresh")]
+    [InlineData("logout")]
+    public async Task BrowserSession_RejectsMissingHeaderAndCrossOriginRequests(string action)
+    {
+        var user = await CreateUserAsync();
+        var path = $"/api/auth/browser/{action}";
+        var login = new LoginRequest { Email = user.Email!, Password = TestPassword };
+        using var missingHeader = await _client.PostAsJsonAsync(path, login);
+        Assert.Equal(HttpStatusCode.Forbidden, missingHeader.StatusCode);
+
+        _client.DefaultRequestHeaders.Add("X-ShareCircle-Browser", "1");
+        _client.DefaultRequestHeaders.Add("Sec-Fetch-Site", "same-site");
+        using var unrelatedOrigin = await _client.PostAsJsonAsync(path, login);
+        Assert.Equal(HttpStatusCode.Forbidden, unrelatedOrigin.StatusCode);
+        Assert.False(unrelatedOrigin.Headers.Contains("Set-Cookie"));
+    }
+
+    private static async Task<string> ReadBrowserAccessTokenAsync(HttpResponseMessage response)
+    {
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        Assert.True(response.Headers.CacheControl?.NoStore);
+        var payload = await response.Content.ReadFromJsonAsync<JsonElement>();
+        Assert.False(payload.TryGetProperty("refreshToken", out _));
+        Assert.False(payload.TryGetProperty("refreshTokenExpiresAt", out _));
+        return payload.GetProperty("accessToken").GetString()!;
+    }
+
+    private static SetCookieHeaderValue ReadBrowserCookie(HttpResponseMessage response)
+    {
+        var cookie = SetCookieHeaderValue.Parse(Assert.Single(response.Headers.GetValues("Set-Cookie")));
+        Assert.Equal("__Host-ShareCircleRefresh", cookie.Name.ToString());
+        Assert.Equal("/", cookie.Path.ToString());
+        Assert.False(cookie.Domain.HasValue);
+        Assert.True(cookie.HttpOnly);
+        Assert.True(cookie.Secure);
+        Assert.Equal(SameSiteMode.Strict, cookie.SameSite);
+        return cookie;
     }
 
     private async Task<ApplicationUser> CreateUserAsync(
