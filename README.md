@@ -8,14 +8,13 @@ items within their communities.
 
 ## Project Status
 
-Under active development.
-
-The project foundation, initial architecture, development
-environment and testing infrastructure have been established.
+The project is under active development. Registration, email and phone verification,
+login, session rotation, logout, password recovery, and protected user and admin routes
+are implemented on `feature/authentication`.
 
 ## Planned Features
 
-- User authentication and profiles
+- Public user profiles
 - Item listing management
 - Search and filtering
 - Borrowing and lending
@@ -58,7 +57,7 @@ environment and testing infrastructure have been established.
 - React Testing Library
 - Docker
 - Docker Compose
-- GitHub Actions (planned)
+- GitHub Actions
 
 ## Project Structure
 
@@ -91,44 +90,30 @@ git clone https://github.com/IT24103737/ShareCircle.git
 cd ShareCircle
 ```
 
-Create a local `.env` file using `.env.example`
-and configure your own PostgreSQL password.
+For a new checkout, copy `.env.example` to `.env` and set a unique PostgreSQL password.
+Configure the API and test projects with [.NET User Secrets](https://learn.microsoft.com/aspnet/core/security/app-secrets), then apply the development migrations. The [authentication guide](docs/authentication.md#local-configuration) lists the configuration keys and commands.
 
-Start PostgreSQL:
+From the project root, start PostgreSQL and Mailpit, then launch the API.
 
-```bash
+```powershell
 docker compose up -d
+dotnet run --project backend/ShareCircle.API --launch-profile http
 ```
 
-Build the backend:
+In a second terminal at the project root, start Vite.
 
-```bash
-cd backend
-dotnet build ShareCircle.slnx
+```powershell
+npm --prefix frontend ci
+npm --prefix frontend run dev
 ```
 
-Run backend tests:
+Open [ShareCircle at localhost:5173](http://localhost:5173/). Keep both development servers running while using the frontend. Vite forwards `/api` requests to the API at `http://localhost:5273`. Use [Mailpit](http://localhost:8025/) to read development email.
 
-```bash
-dotnet test ShareCircle.slnx
-```
-
-Start the frontend from the repository root:
-
-```bash
-cd frontend
-npm install
-npm run dev
-```
-
-Run frontend tests:
-
-```bash
-npm test
-```
+See the [test and security checks](docs/authentication.md#verification) for the backend suite, frontend checks, and dependency audits.
 
 ## Documentation
 
+- [Authentication Setup, API, and Security](docs/authentication.md)
 - [Functional Requirements](docs/requirements/functional-requirements.md)
 - [Non-Functional Requirements](docs/requirements/non-functional-requirements.md)
 - [Business Rules](docs/requirements/business-rules.md)

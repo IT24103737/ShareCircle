@@ -1,19 +1,32 @@
-function App() {
+import { Route, Routes } from 'react-router-dom'
+import { AuthProvider } from './auth/AuthProvider'
+import { LoginPage } from './auth/LoginPage'
+import { RegisterPage } from './auth/RegisterPage'
+import { ForgotPasswordPage, ResetPasswordPage } from './auth/RecoveryPages'
+import { VerificationRoute } from './auth/VerificationPage'
+import { AccountLayout, AdminRoute, DashboardPage, GuestRoute, HomePage, NotFoundPage, ProtectedRoute } from './components/SitePages'
+
+export default function App() {
   return (
-    <div className="flex min-h-screen flex-col items-center justify-center bg-slate-950 text-white">
-      <h1 className="text-5xl font-bold text-emerald-400">
-        ShareCircle
-      </h1>
-
-      <p className="mt-4 text-lg text-slate-400">
-        Share More. Waste Less.
-      </p>
-
-      <button className="mt-8 rounded-xl bg-emerald-600 px-6 py-3 font-semibold transition hover:bg-emerald-700">
-        Get Started
-      </button>
-    </div>
+    <AuthProvider>
+      <Routes>
+        <Route path="/" element={<HomePage />} />
+        <Route element={<GuestRoute />}>
+          <Route path="/login" element={<LoginPage />} />
+          <Route path="/register" element={<RegisterPage />} />
+          <Route path="/verify/email" element={<VerificationRoute step="email" />} />
+          <Route path="/verify/phone" element={<VerificationRoute step="phone" />} />
+          <Route path="/forgot-password" element={<ForgotPasswordPage />} />
+          <Route path="/reset-password" element={<ResetPasswordPage />} />
+        </Route>
+        <Route element={<ProtectedRoute />}>
+          <Route element={<AccountLayout />}>
+            <Route path="/dashboard" element={<DashboardPage />} />
+            <Route path="/admin" element={<AdminRoute />} />
+          </Route>
+        </Route>
+        <Route path="*" element={<NotFoundPage />} />
+      </Routes>
+    </AuthProvider>
   )
 }
-
-export default App

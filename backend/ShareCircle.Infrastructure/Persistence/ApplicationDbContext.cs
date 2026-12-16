@@ -1,13 +1,38 @@
+using Microsoft.AspNetCore.Identity;
+using Microsoft.AspNetCore.Identity.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore;
+using ShareCircle.Domain.Entities;
+using ShareCircle.Infrastructure.Identity;
 
 namespace ShareCircle.Infrastructure.Persistence;
 
-public class ApplicationDbContext : DbContext
+public class ApplicationDbContext
+    : IdentityDbContext<ApplicationUser, IdentityRole<Guid>, Guid>
 {
     public ApplicationDbContext(
         DbContextOptions<ApplicationDbContext> options)
         : base(options)
     {
+    }
+
+    public DbSet<VerificationChallenge> VerificationChallenges
+        => Set<VerificationChallenge>();
+
+        public DbSet<OnboardingSession> OnboardingSessions
+    => Set<OnboardingSession>();
+
+    public DbSet<RefreshSession> RefreshSessions => Set<RefreshSession>();
+
+    public DbSet<RefreshToken> RefreshTokens => Set<RefreshToken>();
+
+    // Call within a transaction to serialize session issuance with password changes.
+    internal async Task<ApplicationUser?> LockUserAsync(Guid userId, CancellationToken cancellationToken)
+    {
+        var users = await Users
+            .FromSql($"""SELECT * FROM "AspNetUsers" WHERE "Id" = {userId} FOR UPDATE""")
+            .AsNoTracking()
+            .ToListAsync(cancellationToken);
+        return users.SingleOrDefault();
     }
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)

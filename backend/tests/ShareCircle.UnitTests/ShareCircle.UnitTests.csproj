@@ -21,6 +21,7 @@
   <ItemGroup>
     <ProjectReference Include="..\..\ShareCircle.Domain\ShareCircle.Domain.csproj" />
     <ProjectReference Include="..\..\ShareCircle.Application\ShareCircle.Application.csproj" />
+    <ProjectReference Include="..\..\ShareCircle.Infrastructure\ShareCircle.Infrastructure.csproj" />
   </ItemGroup>
 
 </Project>
