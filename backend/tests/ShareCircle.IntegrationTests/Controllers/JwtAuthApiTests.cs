@@ -2,6 +2,7 @@ using System.Net;
 using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using System.Security.Cryptography;
+using System.Text;
 using System.Text.Json;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc.Testing;
@@ -21,6 +22,8 @@ namespace ShareCircle.IntegrationTests.Controllers;
 public class JwtAuthApiTests : IClassFixture<DatabaseFixture>, IAsyncLifetime
 {
     private const string LoginPath = "/api/auth/login";
+    private const string RefreshPath = "/api/auth/refresh";
+    private const string LogoutPath = "/api/auth/logout";
     private const string MePath = "/api/users/me";
     private const string AdminPath = "/api/users/admin/check";
     private const string TestPassword = "TestPassword@123";
@@ -72,6 +75,7 @@ public class JwtAuthApiTests : IClassFixture<DatabaseFixture>, IAsyncLifetime
         Assert.Equal(user.Email, jwt.GetClaim(JwtRegisteredClaimNames.Email).Value);
         Assert.Equal(Roles.User, jwt.GetClaim("role").Value);
         Assert.True(Guid.TryParse(jwt.Id, out _));
+        Assert.True(Guid.TryParse(jwt.GetClaim("sid").Value, out var sessionId));
         Assert.Equal(TimeSpan.FromMinutes(15), jwt.ValidTo - jwt.IssuedAt);
         Assert.Equal(login.AccessTokenExpiresAt?.UtcDateTime, jwt.ValidTo);
 
@@ -81,6 +85,15 @@ public class JwtAuthApiTests : IClassFixture<DatabaseFixture>, IAsyncLifetime
         await using var context = _database.CreateContext();
         var savedUser = await context.Users.SingleAsync(candidate => candidate.Id == user.Id);
         Assert.Equal(0, savedUser.AccessFailedCount);
+
+        var session = await context.RefreshSessions.SingleAsync(candidate => candidate.Id == sessionId);
+        var storedToken = await context.RefreshTokens.SingleAsync(token => token.SessionId == sessionId);
+        Assert.Equal(user.Id, session.UserId);
+        Assert.Equal(TimeSpan.FromDays(7), session.ExpiresAt - session.CreatedAt);
+        Assert.Equal(login.RefreshTokenExpiresAt, session.ExpiresAt);
+        Assert.True(login.RefreshToken != storedToken.TokenHash);
+        Assert.Equal(Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(login.RefreshToken!))),
+            storedToken.TokenHash);
     }
 
     [Theory]
@@ -180,10 +193,14 @@ public class JwtAuthApiTests : IClassFixture<DatabaseFixture>, IAsyncLifetime
     [InlineData("wrong-audience")]
     [InlineData("wrong-algorithm")]
     [InlineData("tampered")]
+    [InlineData("missing-session")]
+    [InlineData("different-user")]
     public async Task Me_InvalidAccessToken_ReturnsUnauthorized(string failure)
     {
         var user = await CreateUserAsync();
-        var token = CreateInvalidToken(user, failure);
+        var login = await LoginForSessionAsync(user);
+        var subject = failure == "different-user" ? await CreateUserAsync() : user;
+        var token = CreateInvalidToken(subject, GetSessionId(login.AccessToken!), failure);
         _client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", token);
 
         using var response = await _client.GetAsync(MePath);
@@ -261,6 +278,184 @@ public class JwtAuthApiTests : IClassFixture<DatabaseFixture>, IAsyncLifetime
         Assert.Equal(HttpStatusCode.Unauthorized, response.StatusCode);
     }
 
+    [Fact]
+    public async Task Refresh_RotatesTokenAndKeepsOriginalSessionExpiration()
+    {
+        var login = await LoginForSessionAsync(await CreateUserAsync());
+        var sessionId = GetSessionId(login.AccessToken!);
+
+        using var response = await PostRefreshTokenAsync(RefreshPath, login.RefreshToken!);
+        var tokens = await ReadRefreshAsync(response);
+
+        Assert.True(login.RefreshToken != tokens.RefreshToken);
+        Assert.Equal(sessionId, GetSessionId(tokens.AccessToken));
+        Assert.Equal(login.RefreshTokenExpiresAt, tokens.RefreshTokenExpiresAt);
+        using var profile = await GetProfileAsync(tokens.AccessToken);
+        Assert.Equal(HttpStatusCode.OK, profile.StatusCode);
+
+        await using var context = _database.CreateContext();
+        var history = await context.RefreshTokens.Where(token => token.SessionId == sessionId).ToListAsync();
+        Assert.Single(history, token => token.ConsumedAt is not null);
+        Assert.Single(history, token => token.ConsumedAt is null);
+    }
+
+    [Fact]
+    public async Task Refresh_ReusingAnEarlierTokenRevokesTheWholeSession()
+    {
+        var user = await CreateUserAsync();
+        var login = await LoginForSessionAsync(user);
+        var otherSession = await LoginForSessionAsync(user);
+        using var first = await PostRefreshTokenAsync(RefreshPath, login.RefreshToken!);
+        var replacement = await ReadRefreshAsync(first);
+        using var second = await PostRefreshTokenAsync(RefreshPath, replacement.RefreshToken);
+        var newest = await ReadRefreshAsync(second);
+
+        await AssertRefreshRejectedAsync(login.RefreshToken!);
+        await AssertRefreshRejectedAsync(newest.RefreshToken);
+        using var oldAccess = await GetProfileAsync(login.AccessToken!);
+        using var newAccess = await GetProfileAsync(newest.AccessToken);
+        using var otherAccess = await GetProfileAsync(otherSession.AccessToken!);
+
+        Assert.Equal(HttpStatusCode.Unauthorized, oldAccess.StatusCode);
+        Assert.Equal(HttpStatusCode.Unauthorized, newAccess.StatusCode);
+        Assert.Equal(HttpStatusCode.OK, otherAccess.StatusCode);
+    }
+
+    [Fact]
+    public async Task Refresh_ConcurrentUseOnlyRotatesOnceAndRevokesTheSession()
+    {
+        var login = await LoginForSessionAsync(await CreateUserAsync());
+
+        var firstRequest = PostRefreshTokenAsync(RefreshPath, login.RefreshToken!);
+        var secondRequest = PostRefreshTokenAsync(RefreshPath, login.RefreshToken!);
+        await Task.WhenAll(firstRequest, secondRequest);
+        using var first = await firstRequest;
+        using var second = await secondRequest;
+        HttpResponseMessage[] responses = [first, second];
+        var success = Assert.Single(responses, response => response.StatusCode == HttpStatusCode.OK);
+        Assert.Single(responses, response => response.StatusCode == HttpStatusCode.Unauthorized);
+
+        var replacement = await ReadRefreshAsync(success);
+        await AssertRefreshRejectedAsync(replacement.RefreshToken);
+        using var access = await GetProfileAsync(replacement.AccessToken);
+        Assert.Equal(HttpStatusCode.Unauthorized, access.StatusCode);
+    }
+
+    [Fact]
+    public async Task Refresh_ExpiredSessionRejectsBothTokens()
+    {
+        var login = await LoginForSessionAsync(await CreateUserAsync());
+        var sessionId = GetSessionId(login.AccessToken!);
+        await using var context = _database.CreateContext();
+        var now = DateTimeOffset.UtcNow;
+        await context.RefreshSessions.Where(session => session.Id == sessionId)
+            .ExecuteUpdateAsync(setters => setters.SetProperty(session => session.ExpiresAt, now.AddSeconds(-1)));
+
+        await AssertRefreshRejectedAsync(login.RefreshToken!);
+        using var access = await GetProfileAsync(login.AccessToken!);
+        Assert.Equal(HttpStatusCode.Unauthorized, access.StatusCode);
+    }
+
+    [Fact]
+    public async Task Refresh_AccessTokenExpirationDoesNotOutlastSession()
+    {
+        var login = await LoginForSessionAsync(await CreateUserAsync());
+        var sessionId = GetSessionId(login.AccessToken!);
+        var expiresAt = DateTimeOffset.FromUnixTimeSeconds(DateTimeOffset.UtcNow.ToUnixTimeSeconds() + 120);
+        await using var context = _database.CreateContext();
+        await context.RefreshSessions.Where(session => session.Id == sessionId)
+            .ExecuteUpdateAsync(setters => setters.SetProperty(session => session.ExpiresAt, expiresAt));
+
+        using var response = await PostRefreshTokenAsync(RefreshPath, login.RefreshToken!);
+        var tokens = await ReadRefreshAsync(response);
+
+        Assert.Equal(expiresAt, tokens.RefreshTokenExpiresAt);
+        Assert.Equal(expiresAt, tokens.AccessTokenExpiresAt);
+        Assert.Equal(expiresAt.UtcDateTime, new JsonWebToken(tokens.AccessToken).ValidTo);
+    }
+
+    [Theory]
+    [InlineData("disabled")]
+    [InlineData("email-unconfirmed")]
+    [InlineData("phone-unconfirmed")]
+    public async Task Refresh_IneligibleAccountRevokesTheSession(string change)
+    {
+        var user = await CreateUserAsync();
+        var login = await LoginForSessionAsync(user);
+        await using var context = _database.CreateContext();
+        await context.Users.Where(candidate => candidate.Id == user.Id).ExecuteUpdateAsync(setters => setters
+            .SetProperty(candidate => candidate.IsActive, change != "disabled")
+            .SetProperty(candidate => candidate.EmailConfirmed, change != "email-unconfirmed")
+            .SetProperty(candidate => candidate.PhoneNumberConfirmed, change != "phone-unconfirmed"));
+
+        await AssertRefreshRejectedAsync(login.RefreshToken!);
+        var sessionId = GetSessionId(login.AccessToken!);
+        var session = await context.RefreshSessions.SingleAsync(candidate => candidate.Id == sessionId);
+        Assert.NotNull(session.RevokedAt);
+    }
+
+    [Theory]
+    [InlineData(RefreshPath)]
+    [InlineData(LogoutPath)]
+    public async Task RefreshAndLogout_MissingToken_ReturnsBadRequest(string path)
+    {
+        using var response = await _client.PostAsJsonAsync(path, new { });
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+    }
+
+    [Fact]
+    public async Task Logout_RevokesOnlyTheRequestedSessionAndIsIdempotent()
+    {
+        var user = await CreateUserAsync();
+        var login = await LoginForSessionAsync(user);
+        var otherSession = await LoginForSessionAsync(user);
+        var unknownToken = Convert.ToHexString(RandomNumberGenerator.GetBytes(32));
+        await AssertRefreshRejectedAsync(unknownToken);
+        using var unknownLogout = await PostRefreshTokenAsync(LogoutPath, unknownToken);
+        Assert.Equal(HttpStatusCode.NoContent, unknownLogout.StatusCode);
+
+        using var before = await GetProfileAsync(login.AccessToken!);
+        Assert.Equal(HttpStatusCode.OK, before.StatusCode);
+
+        using var logout = await PostRefreshTokenAsync(LogoutPath, login.RefreshToken!);
+        using var retry = await PostRefreshTokenAsync(LogoutPath, login.RefreshToken!);
+        Assert.Equal(HttpStatusCode.NoContent, logout.StatusCode);
+        Assert.Equal(HttpStatusCode.NoContent, retry.StatusCode);
+        await AssertRefreshRejectedAsync(login.RefreshToken!);
+
+        using var revoked = await GetProfileAsync(login.AccessToken!);
+        Assert.Equal(HttpStatusCode.Unauthorized, revoked.StatusCode);
+        using var unaffected = await PostRefreshTokenAsync(RefreshPath, otherSession.RefreshToken!);
+        await ReadRefreshAsync(unaffected);
+    }
+
+    [Fact]
+    public async Task Logout_RacingWithRefreshLeavesTheSessionRevoked()
+    {
+        var login = await LoginForSessionAsync(await CreateUserAsync());
+        var refreshRequest = PostRefreshTokenAsync(RefreshPath, login.RefreshToken!);
+        var logoutRequest = PostRefreshTokenAsync(LogoutPath, login.RefreshToken!);
+        await Task.WhenAll(refreshRequest, logoutRequest);
+        using var refresh = await refreshRequest;
+        using var logout = await logoutRequest;
+        Assert.Equal(HttpStatusCode.NoContent, logout.StatusCode);
+
+        if (refresh.StatusCode == HttpStatusCode.OK)
+        {
+            var rotated = await ReadRefreshAsync(refresh);
+            await AssertRefreshRejectedAsync(rotated.RefreshToken);
+            using var rotatedAccess = await GetProfileAsync(rotated.AccessToken);
+            Assert.Equal(HttpStatusCode.Unauthorized, rotatedAccess.StatusCode);
+        }
+        else
+        {
+            Assert.Equal(HttpStatusCode.Unauthorized, refresh.StatusCode);
+        }
+
+        using var access = await GetProfileAsync(login.AccessToken!);
+        Assert.Equal(HttpStatusCode.Unauthorized, access.StatusCode);
+    }
+
     private async Task<ApplicationUser> CreateUserAsync(
         bool emailConfirmed = true,
         bool phoneConfirmed = true,
@@ -304,6 +499,13 @@ public class JwtAuthApiTests : IClassFixture<DatabaseFixture>, IAsyncLifetime
 
     private async Task<LoginResponse> SignInAsync(ApplicationUser user)
     {
+        var result = await LoginForSessionAsync(user);
+        _client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", result.AccessToken);
+        return result;
+    }
+
+    private async Task<LoginResponse> LoginForSessionAsync(ApplicationUser user)
+    {
         using var response = await LoginAsync(user.Email!);
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
         Assert.True(response.Headers.CacheControl?.NoStore);
@@ -311,7 +513,8 @@ public class JwtAuthApiTests : IClassFixture<DatabaseFixture>, IAsyncLifetime
         Assert.NotNull(result);
         Assert.True(result.Succeeded);
         Assert.True(!string.IsNullOrWhiteSpace(result.AccessToken));
-        _client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", result.AccessToken);
+        Assert.True(!string.IsNullOrWhiteSpace(result.RefreshToken));
+        Assert.NotNull(result.RefreshTokenExpiresAt);
         return result;
     }
 
@@ -322,14 +525,63 @@ public class JwtAuthApiTests : IClassFixture<DatabaseFixture>, IAsyncLifetime
         Assert.False(result.Succeeded);
         Assert.True(result.AccessToken is null);
         Assert.Null(result.AccessTokenExpiresAt);
+        Assert.True(result.RefreshToken is null);
+        Assert.Null(result.RefreshTokenExpiresAt);
         return result;
     }
 
-    private string CreateInvalidToken(ApplicationUser user, string failure)
+    private Task<HttpResponseMessage> PostRefreshTokenAsync(string path, string refreshToken)
+    {
+        return _client.PostAsJsonAsync(path, new RefreshTokenRequest { RefreshToken = refreshToken });
+    }
+
+    private async Task<HttpResponseMessage> GetProfileAsync(string accessToken)
+    {
+        using var request = new HttpRequestMessage(HttpMethod.Get, MePath);
+        request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", accessToken);
+        return await _client.SendAsync(request);
+    }
+
+    private async Task AssertRefreshRejectedAsync(string refreshToken)
+    {
+        using var response = await PostRefreshTokenAsync(RefreshPath, refreshToken);
+        Assert.Equal(HttpStatusCode.Unauthorized, response.StatusCode);
+        var payload = await response.Content.ReadFromJsonAsync<JsonElement>();
+        Assert.Equal("Invalid or expired refresh token.", payload.GetProperty("message").GetString());
+        Assert.False(payload.TryGetProperty("accessToken", out _));
+        Assert.False(payload.TryGetProperty("refreshToken", out _));
+    }
+
+    private static async Task<SessionTokenResult> ReadRefreshAsync(HttpResponseMessage response)
+    {
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        Assert.True(response.Headers.CacheControl?.NoStore);
+        var result = await response.Content.ReadFromJsonAsync<SessionTokenResult>();
+        Assert.NotNull(result);
+        Assert.True(!string.IsNullOrWhiteSpace(result.AccessToken));
+        Assert.True(!string.IsNullOrWhiteSpace(result.RefreshToken));
+        return result;
+    }
+
+    private static Guid GetSessionId(string accessToken)
+    {
+        return Guid.Parse(new JsonWebToken(accessToken).GetClaim("sid").Value);
+    }
+
+    private string CreateInvalidToken(ApplicationUser user, Guid sessionId, string failure)
     {
         if (failure == "malformed")
         {
             return "malformed-token";
+        }
+
+        var claims = new Dictionary<string, object>
+        {
+            [JwtRegisteredClaimNames.Sub] = user.Id.ToString()
+        };
+        if (failure != "missing-session")
+        {
+            claims["sid"] = sessionId.ToString();
         }
 
         var now = DateTime.UtcNow;
@@ -340,7 +592,7 @@ public class JwtAuthApiTests : IClassFixture<DatabaseFixture>, IAsyncLifetime
             IssuedAt = now.AddMinutes(-2),
             NotBefore = now.AddMinutes(-2),
             Expires = failure == "expired" ? now.AddMinutes(-1) : now.AddMinutes(15),
-            Claims = new Dictionary<string, object> { [JwtRegisteredClaimNames.Sub] = user.Id.ToString() },
+            Claims = claims,
             SigningCredentials = new SigningCredentials(
                 new SymmetricSecurityKey(_factory.JwtSigningKey),
                 failure == "wrong-algorithm" ? SecurityAlgorithms.HmacSha256Signature : SecurityAlgorithms.HmacSha256)

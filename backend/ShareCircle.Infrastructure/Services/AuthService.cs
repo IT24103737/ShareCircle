@@ -13,18 +13,18 @@ public class AuthService : IAuthService
     private readonly UserManager<ApplicationUser> _userManager;
     private readonly ApplicationDbContext _context;
     private readonly IOnboardingSessionService _onboarding;
-    private readonly IJwtTokenService _jwtTokens;
+    private readonly IRefreshSessionService _refreshSessions;
 
     public AuthService(
         UserManager<ApplicationUser> userManager,
         ApplicationDbContext context,
         IOnboardingSessionService onboarding,
-        IJwtTokenService jwtTokens)
+        IRefreshSessionService refreshSessions)
     {
         _userManager = userManager;
         _context = context;
         _onboarding = onboarding;
-        _jwtTokens = jwtTokens;
+        _refreshSessions = refreshSessions;
     }
 
     public async Task<RegisterResponse> RegisterAsync(
@@ -111,7 +111,9 @@ public class AuthService : IAuthService
         return await CreateOnboardingResponseAsync(user);
     }
 
-    public async Task<LoginResponse> LoginAsync(LoginRequest request)
+    public async Task<LoginResponse> LoginAsync(
+        LoginRequest request,
+        CancellationToken cancellationToken = default)
     {
         var user = await ValidateCredentialsAsync(request);
 
@@ -135,14 +137,16 @@ public class AuthService : IAuthService
         }
 
         var roles = await _userManager.GetRolesAsync(user);
-        var accessToken = _jwtTokens.CreateAccessToken(user.Id, user.Email, roles);
+        var tokens = await _refreshSessions.CreateAsync(user.Id, user.Email, roles, cancellationToken);
 
         return new LoginResponse
         {
             Succeeded = true,
             Message = "Login successful.",
-            AccessToken = accessToken.Token,
-            AccessTokenExpiresAt = accessToken.ExpiresAt
+            AccessToken = tokens.AccessToken,
+            AccessTokenExpiresAt = tokens.AccessTokenExpiresAt,
+            RefreshToken = tokens.RefreshToken,
+            RefreshTokenExpiresAt = tokens.RefreshTokenExpiresAt
         };
     }
 

@@ -34,10 +34,12 @@ public static class DependencyInjection
             .Validate(settings =>
                 !string.IsNullOrWhiteSpace(settings.Issuer) &&
                 !string.IsNullOrWhiteSpace(settings.Audience) &&
-                settings.AccessTokenExpirationMinutes > 0,
-                "JWT issuer, audience and a positive access token lifetime are required.")
+                settings.AccessTokenExpirationMinutes > 0 &&
+                settings.RefreshTokenExpirationDays > 0,
+                "JWT issuer, audience and positive access and refresh token lifetimes are required.")
             .ValidateOnStart();
         services.AddSingleton<IJwtTokenService, JwtTokenService>();
+        services.AddScoped<IRefreshSessionService, RefreshSessionService>();
 
         // Register Data Protection services
         services.AddDataProtection();

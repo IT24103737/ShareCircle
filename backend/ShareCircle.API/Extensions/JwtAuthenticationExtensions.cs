@@ -4,6 +4,7 @@ using Microsoft.AspNetCore.Identity;
 using Microsoft.Extensions.Options;
 using Microsoft.IdentityModel.JsonWebTokens;
 using Microsoft.IdentityModel.Tokens;
+using ShareCircle.Application.Interfaces;
 using ShareCircle.Application.Settings;
 using ShareCircle.Infrastructure.Identity;
 using ShareCircle.Infrastructure.Services;
@@ -50,9 +51,17 @@ public static class JwtAuthenticationExtensions
     private static async Task ValidateAccountAsync(TokenValidatedContext context)
     {
         var principal = context.Principal!;
-        if (!Guid.TryParse(principal.FindFirstValue(JwtRegisteredClaimNames.Sub), out var userId))
+        if (!Guid.TryParse(principal.FindFirstValue(JwtRegisteredClaimNames.Sub), out var userId) ||
+            !Guid.TryParse(principal.FindFirstValue(JwtTokenService.SessionClaimType), out var sessionId))
         {
-            context.Fail("Invalid account identifier.");
+            context.Fail("Invalid account or session identifier.");
+            return;
+        }
+
+        var refreshSessions = context.HttpContext.RequestServices.GetRequiredService<IRefreshSessionService>();
+        if (!await refreshSessions.IsActiveAsync(sessionId, userId, context.HttpContext.RequestAborted))
+        {
+            context.Fail("Session is unavailable.");
             return;
         }
 

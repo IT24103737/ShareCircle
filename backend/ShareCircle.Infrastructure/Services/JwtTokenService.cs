@@ -10,6 +10,7 @@ namespace ShareCircle.Infrastructure.Services;
 public sealed class JwtTokenService : IJwtTokenService
 {
     public const string RoleClaimType = "role";
+    public const string SessionClaimType = "sid";
 
     private readonly JsonWebTokenHandler _tokenHandler = new();
     private readonly JwtSettings _settings;
@@ -25,11 +26,18 @@ public sealed class JwtTokenService : IJwtTokenService
 
     public AccessTokenResult CreateAccessToken(
         Guid userId,
+        Guid sessionId,
+        DateTimeOffset sessionExpiresAt,
         string email,
         IEnumerable<string> roles)
     {
         var issuedAt = DateTimeOffset.FromUnixTimeSeconds(DateTimeOffset.UtcNow.ToUnixTimeSeconds());
         var expiresAt = issuedAt.AddMinutes(_settings.AccessTokenExpirationMinutes);
+        var sessionExpiration = DateTimeOffset.FromUnixTimeSeconds(sessionExpiresAt.ToUnixTimeSeconds());
+        if (expiresAt > sessionExpiration)
+        {
+            expiresAt = sessionExpiration;
+        }
 
         var descriptor = new SecurityTokenDescriptor
         {
@@ -44,6 +52,7 @@ public sealed class JwtTokenService : IJwtTokenService
                 [JwtRegisteredClaimNames.Sub] = userId.ToString(),
                 [JwtRegisteredClaimNames.Email] = email,
                 [JwtRegisteredClaimNames.Jti] = Guid.NewGuid().ToString(),
+                [SessionClaimType] = sessionId.ToString(),
                 [RoleClaimType] = roles.ToArray()
             }
         };

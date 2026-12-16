@@ -21,6 +21,10 @@ public class ApplicationDbContext
         public DbSet<OnboardingSession> OnboardingSessions
     => Set<OnboardingSession>();
 
+    public DbSet<RefreshSession> RefreshSessions => Set<RefreshSession>();
+
+    public DbSet<RefreshToken> RefreshTokens => Set<RefreshToken>();
+
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         base.OnModelCreating(modelBuilder);

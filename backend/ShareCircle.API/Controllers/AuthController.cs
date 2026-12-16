@@ -19,15 +19,18 @@ public class AuthController : ControllerBase
     private readonly IAuthService _authService;
     private readonly IOnboardingSessionService _onboarding;
     private readonly IAccountVerificationService _verification;
+    private readonly IRefreshSessionService _refreshSessions;
 
     public AuthController(
         IAuthService authService,
         IOnboardingSessionService onboarding,
-        IAccountVerificationService verification)
+        IAccountVerificationService verification,
+        IRefreshSessionService refreshSessions)
     {
         _authService = authService;
         _onboarding = onboarding;
         _verification = verification;
+        _refreshSessions = refreshSessions;
     }
 
     [AllowAnonymous]
@@ -50,9 +53,11 @@ public class AuthController : ControllerBase
 
     [AllowAnonymous]
     [HttpPost("login")]
-    public async Task<ActionResult<LoginResponse>> Login([FromBody] LoginRequest request)
+    public async Task<ActionResult<LoginResponse>> Login(
+        [FromBody] LoginRequest request,
+        CancellationToken cancellationToken)
     {
-        var response = await _authService.LoginAsync(request);
+        var response = await _authService.LoginAsync(request, cancellationToken);
         if (response.Succeeded)
         {
             return Ok(response);
@@ -64,6 +69,31 @@ public class AuthController : ControllerBase
         }
 
         return Unauthorized(response);
+    }
+
+    [AllowAnonymous]
+    [HttpPost("refresh")]
+    public async Task<ActionResult<SessionTokenResult>> Refresh(
+        [FromBody] RefreshTokenRequest request,
+        CancellationToken cancellationToken)
+    {
+        var tokens = await _refreshSessions.RotateAsync(request.RefreshToken, cancellationToken);
+        if (tokens is null)
+        {
+            return Unauthorized(new { Message = "Invalid or expired refresh token." });
+        }
+
+        return Ok(tokens);
+    }
+
+    [AllowAnonymous]
+    [HttpPost("logout")]
+    public async Task<IActionResult> Logout(
+        [FromBody] RefreshTokenRequest request,
+        CancellationToken cancellationToken)
+    {
+        await _refreshSessions.RevokeAsync(request.RefreshToken, cancellationToken);
+        return NoContent();
     }
 
     [AllowAnonymous]
