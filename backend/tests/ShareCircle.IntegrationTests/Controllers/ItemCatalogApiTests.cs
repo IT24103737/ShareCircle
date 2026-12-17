@@ -570,6 +570,57 @@ public sealed class ItemCatalogApiTests : IClassFixture<DatabaseFixture>, IAsync
         }
     }
 
+    [Fact]
+    public async Task Borrowing_HandoverAndReturnRequireTheCorrectParticipantAndOrder()
+    {
+        var (_, ownerClient) = await SignInAsync();
+        var (_, borrowerClient) = await SignInAsync();
+        var (_, strangerClient) = await SignInAsync();
+        using var owner = ownerClient;
+        using var borrower = borrowerClient;
+        using var stranger = strangerClient;
+        var listing = await CreateListingAsync(owner, Request(await CategoryAsync()));
+        var start = DateOnly.FromDateTime(DateTime.UtcNow).AddDays(3);
+        var request = await CreateBorrowAsync(borrower, listing.Id, start, start.AddDays(2));
+        var overlapping = await CreateBorrowAsync(stranger, listing.Id, start, start.AddDays(2));
+        var path = $"/api/borrowing/{request.Id}";
+
+        using var approve = await owner.PostAsync($"{path}/approve", null);
+        Assert.Equal(HttpStatusCode.OK, approve.StatusCode);
+        Assert.Equal(BorrowingTransactionStatus.Reserved,
+            (await approve.Content.ReadFromJsonAsync<BorrowRequestResponse>())!.TransactionStatus);
+        using var prematureReceipt = await borrower.PostAsync($"{path}/handover/confirm-receipt", null);
+        using var wrongOwner = await stranger.PostAsync($"{path}/handover/confirm-owner", null);
+        Assert.Equal(HttpStatusCode.Conflict, prematureReceipt.StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, wrongOwner.StatusCode);
+
+        using var handover = await owner.PostAsync($"{path}/handover/confirm-owner", null);
+        Assert.Equal(HttpStatusCode.OK, handover.StatusCode);
+        Assert.True((await handover.Content.ReadFromJsonAsync<BorrowRequestResponse>())!.OwnerHandoverConfirmed);
+        using var duplicateHandover = await owner.PostAsync($"{path}/handover/confirm-owner", null);
+        Assert.Equal(HttpStatusCode.Conflict, duplicateHandover.StatusCode);
+        using var receipt = await borrower.PostAsync($"{path}/handover/confirm-receipt", null);
+        Assert.Equal(BorrowingTransactionStatus.Active,
+            (await receipt.Content.ReadFromJsonAsync<BorrowRequestResponse>())!.TransactionStatus);
+        using var cancelActive = await borrower.PostAsync($"{path}/cancel", null);
+        Assert.Equal(HttpStatusCode.Conflict, cancelActive.StatusCode);
+        using var wrongReturn = await owner.PostAsync($"{path}/return/request", null);
+        Assert.Equal(HttpStatusCode.NotFound, wrongReturn.StatusCode);
+
+        using var startReturn = await borrower.PostAsync($"{path}/return/request", null);
+        Assert.Equal(BorrowingTransactionStatus.ReturnPending,
+            (await startReturn.Content.ReadFromJsonAsync<BorrowRequestResponse>())!.TransactionStatus);
+        using var wrongConfirmation = await borrower.PostAsync($"{path}/return/confirm", null);
+        Assert.Equal(HttpStatusCode.NotFound, wrongConfirmation.StatusCode);
+        using var finish = await owner.PostAsync($"{path}/return/confirm", null);
+        var completed = await finish.Content.ReadFromJsonAsync<BorrowRequestResponse>();
+        Assert.Equal(HttpStatusCode.OK, finish.StatusCode);
+        Assert.Equal(BorrowRequestStatus.Completed, completed!.Status);
+        Assert.Equal(BorrowingTransactionStatus.Completed, completed.TransactionStatus);
+        using var newApproval = await owner.PostAsync($"/api/borrowing/{overlapping.Id}/approve", null);
+        Assert.Equal(HttpStatusCode.OK, newApproval.StatusCode);
+    }
+
     private HttpClient CreateClient() => _factory.CreateClient(new WebApplicationFactoryClientOptions
     {
         BaseAddress = new Uri("https://localhost"),

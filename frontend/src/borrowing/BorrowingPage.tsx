@@ -6,7 +6,7 @@ import { useAuth } from '../auth/session'
 import { FormMessages } from '../components/AuthLayout'
 import { ItemShell, PageNav } from '../items/ItemPages'
 import { changeBorrowRequest, getBorrowRequests } from './api'
-import type { BorrowRequest, BorrowRequestPage } from './api'
+import type { BorrowAction, BorrowRequest, BorrowRequestPage } from './api'
 import './borrowing.css'
 
 function pageFrom(value: string | null) {
@@ -39,7 +39,7 @@ export function BorrowingPage() {
     return () => { active = false }
   }, [accessToken, outgoingPage, incomingPage])
 
-  async function act(id: string, action: 'approve' | 'decline' | 'cancel') {
+  async function act(id: string, action: BorrowAction) {
     if (!accessToken) return
     setBusyId(id)
     setError('')
@@ -88,12 +88,17 @@ function RequestCard({ request, direction, busy, act }: {
   request: BorrowRequest
   direction: 'outgoing' | 'incoming'
   busy: boolean
-  act: (id: string, action: 'approve' | 'decline' | 'cancel') => Promise<void>
+  act: (id: string, action: BorrowAction) => Promise<void>
 }) {
   return <article className="borrowing-card">
     <div className="borrowing-card-top"><CalendarDays size={21} aria-hidden="true" /><span className="listing-pill">{request.status}</span></div>
     <h3><Link to={`/listings/${request.listingId}`}>{request.listingTitle}</Link></h3>
     <p>{request.startDate} to {request.endDate} (return date)</p>
+    {request.transactionStatus && <p>Handover: {request.transactionStatus === 'Reserved'
+      ? (request.ownerHandoverConfirmed ? 'Owner confirmed; waiting for borrower' : 'Waiting for owner confirmation')
+      : request.transactionStatus === 'Active' ? 'With borrower'
+        : request.transactionStatus === 'ReturnPending' ? 'Waiting for owner to confirm return'
+          : request.transactionStatus}</p>}
     <Link className="text-link" to={`/members/${direction === 'outgoing' ? request.ownerId : request.borrowerId}`}>
       {direction === 'outgoing' ? 'View owner' : 'View borrower'} <ArrowRight size={14} aria-hidden="true" />
     </Link>
@@ -102,7 +107,15 @@ function RequestCard({ request, direction, busy, act }: {
         <button className="button button-primary" type="button" disabled={busy} onClick={() => { void act(request.id, 'approve') }}>Approve</button>
         <button className="button button-outline" type="button" disabled={busy} onClick={() => { void act(request.id, 'decline') }}>Decline</button>
       </>}
-      {(request.status === 'Pending' || request.status === 'Approved') && <button className="text-link" type="button" disabled={busy} onClick={() => { void act(request.id, 'cancel') }}>Cancel request</button>}
+      {direction === 'incoming' && request.status === 'Approved' && request.transactionStatus === 'Reserved' && !request.ownerHandoverConfirmed &&
+        <button className="button button-primary" type="button" disabled={busy} onClick={() => { void act(request.id, 'handover/confirm-owner') }}>Confirm handover</button>}
+      {direction === 'outgoing' && request.status === 'Approved' && request.transactionStatus === 'Reserved' && request.ownerHandoverConfirmed &&
+        <button className="button button-primary" type="button" disabled={busy} onClick={() => { void act(request.id, 'handover/confirm-receipt') }}>Confirm receipt</button>}
+      {direction === 'outgoing' && request.transactionStatus === 'Active' &&
+        <button className="button button-primary" type="button" disabled={busy} onClick={() => { void act(request.id, 'return/request') }}>Start return</button>}
+      {direction === 'incoming' && request.transactionStatus === 'ReturnPending' &&
+        <button className="button button-primary" type="button" disabled={busy} onClick={() => { void act(request.id, 'return/confirm') }}>Confirm return</button>}
+      {(request.status === 'Pending' || (request.status === 'Approved' && request.transactionStatus === 'Reserved')) && <button className="text-link" type="button" disabled={busy} onClick={() => { void act(request.id, 'cancel') }}>Cancel request</button>}
     </div>
   </article>
 }

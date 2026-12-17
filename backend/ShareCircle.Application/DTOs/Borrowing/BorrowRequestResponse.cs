@@ -14,7 +14,11 @@ public sealed record BorrowRequestResponse(
     [property: JsonConverter(typeof(JsonStringEnumConverter<BorrowRequestStatus>))]
     BorrowRequestStatus Status,
     DateTimeOffset CreatedAt,
-    DateTimeOffset UpdatedAt);
+    DateTimeOffset UpdatedAt,
+    [property: JsonConverter(typeof(JsonStringEnumConverter<BorrowingTransactionStatus>))]
+    BorrowingTransactionStatus? TransactionStatus,
+    bool OwnerHandoverConfirmed,
+    bool BorrowerReceiptConfirmed);
 
 public sealed record BorrowRequestPage(
     IReadOnlyList<BorrowRequestResponse> Items,

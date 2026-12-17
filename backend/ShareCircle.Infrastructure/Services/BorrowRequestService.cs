@@ -15,7 +15,10 @@ internal sealed class BorrowRequestService(ApplicationDbContext context) : IBorr
     private static readonly Expression<Func<BorrowRequest, BorrowRequestResponse>> Project = request => new(
         request.Id, request.ListingId, request.Listing.Title, request.Listing.OwnerId,
         request.BorrowerId, request.StartDate, request.EndDate, request.Status,
-        request.CreatedAt, request.UpdatedAt);
+        request.CreatedAt, request.UpdatedAt,
+        request.Transaction == null ? null : request.Transaction.Status,
+        request.Transaction != null && request.Transaction.OwnerHandoverConfirmedAt != null,
+        request.Transaction != null && request.Transaction.BorrowerReceiptConfirmedAt != null);
 
     private static readonly Func<BorrowRequest, BorrowRequestResponse> Map = Project.Compile();
 
@@ -90,6 +93,8 @@ internal sealed class BorrowRequestService(ApplicationDbContext context) : IBorr
 
         var now = DateTimeOffset.UtcNow;
         request.Approve(now);
+        request.Transaction = BorrowingTransaction.Create(request, now);
+        context.BorrowingTransactions.Add(request.Transaction);
         // Touch the listing so a simultaneous archive or availability edit
         // must pass the same PostgreSQL row-version check as this approval.
         request.Listing.UpdatedAt = now;
@@ -113,11 +118,46 @@ internal sealed class BorrowRequestService(ApplicationDbContext context) : IBorr
     public async Task<BorrowWriteResult> CancelAsync(Guid participantId, Guid requestId,
         CancellationToken cancellationToken)
     {
-        var request = await context.BorrowRequests.Include(item => item.Listing)
+        var request = await context.BorrowRequests.Include(item => item.Listing).Include(item => item.Transaction)
             .SingleOrDefaultAsync(item => item.Id == requestId &&
                 (item.BorrowerId == participantId || item.Listing.OwnerId == participantId), cancellationToken);
         if (request is null) return new BorrowWriteResult(BorrowWriteStatus.NotFound);
-        if (!request.Cancel(DateTimeOffset.UtcNow)) return new BorrowWriteResult(BorrowWriteStatus.Conflict);
+        var now = DateTimeOffset.UtcNow;
+        if (request.Status == BorrowRequestStatus.Approved &&
+            (request.Transaction is null || !request.Transaction.Cancel(now)))
+            return new BorrowWriteResult(BorrowWriteStatus.Conflict);
+        if (!request.Cancel(now)) return new BorrowWriteResult(BorrowWriteStatus.Conflict);
+
+        return await TrySaveAsync(cancellationToken)
+            ? new BorrowWriteResult(BorrowWriteStatus.Saved, Map(request))
+            : new BorrowWriteResult(BorrowWriteStatus.Conflict);
+    }
+
+    public Task<BorrowWriteResult> ConfirmOwnerHandoverAsync(Guid ownerId, Guid requestId,
+        CancellationToken cancellationToken) => TransitionAsync(ownerId, requestId, true,
+        (request, now) => request.Transaction!.ConfirmOwnerHandover(now), cancellationToken);
+
+    public Task<BorrowWriteResult> ConfirmBorrowerReceiptAsync(Guid borrowerId, Guid requestId,
+        CancellationToken cancellationToken) => TransitionAsync(borrowerId, requestId, false,
+        (request, now) => request.Transaction!.ConfirmBorrowerReceipt(now), cancellationToken);
+
+    public Task<BorrowWriteResult> RequestReturnAsync(Guid borrowerId, Guid requestId,
+        CancellationToken cancellationToken) => TransitionAsync(borrowerId, requestId, false,
+        (request, now) => request.Transaction!.RequestReturn(now), cancellationToken);
+
+    public Task<BorrowWriteResult> ConfirmReturnAsync(Guid ownerId, Guid requestId,
+        CancellationToken cancellationToken) => TransitionAsync(ownerId, requestId, true,
+        (request, now) => request.Transaction!.ConfirmReturn(now) && request.Complete(now), cancellationToken);
+
+    private async Task<BorrowWriteResult> TransitionAsync(Guid actorId, Guid requestId, bool ownerAction,
+        Func<BorrowRequest, DateTimeOffset, bool> transition, CancellationToken cancellationToken)
+    {
+        var request = await context.BorrowRequests.Include(item => item.Listing).Include(item => item.Transaction)
+            .SingleOrDefaultAsync(item => item.Id == requestId &&
+                (ownerAction ? item.Listing.OwnerId == actorId : item.BorrowerId == actorId), cancellationToken);
+        if (request is null) return new BorrowWriteResult(BorrowWriteStatus.NotFound);
+        if (request.Status != BorrowRequestStatus.Approved || request.Transaction is null ||
+            !transition(request, DateTimeOffset.UtcNow)) return new BorrowWriteResult(BorrowWriteStatus.Conflict);
 
         return await TrySaveAsync(cancellationToken)
             ? new BorrowWriteResult(BorrowWriteStatus.Saved, Map(request))

@@ -49,6 +49,22 @@ public sealed class BorrowingController(IBorrowRequestService borrowing) : Contr
     public Task<ActionResult<BorrowRequestResponse>> Cancel(Guid id, CancellationToken cancellationToken) =>
         Apply(() => borrowing.CancelAsync(UserId, id, cancellationToken));
 
+    [HttpPost("{id:guid}/handover/confirm-owner")]
+    public Task<ActionResult<BorrowRequestResponse>> ConfirmOwnerHandover(Guid id, CancellationToken cancellationToken) =>
+        Apply(() => borrowing.ConfirmOwnerHandoverAsync(UserId, id, cancellationToken));
+
+    [HttpPost("{id:guid}/handover/confirm-receipt")]
+    public Task<ActionResult<BorrowRequestResponse>> ConfirmBorrowerReceipt(Guid id, CancellationToken cancellationToken) =>
+        Apply(() => borrowing.ConfirmBorrowerReceiptAsync(UserId, id, cancellationToken));
+
+    [HttpPost("{id:guid}/return/request")]
+    public Task<ActionResult<BorrowRequestResponse>> RequestReturn(Guid id, CancellationToken cancellationToken) =>
+        Apply(() => borrowing.RequestReturnAsync(UserId, id, cancellationToken));
+
+    [HttpPost("{id:guid}/return/confirm")]
+    public Task<ActionResult<BorrowRequestResponse>> ConfirmReturn(Guid id, CancellationToken cancellationToken) =>
+        Apply(() => borrowing.ConfirmReturnAsync(UserId, id, cancellationToken));
+
     private async Task<ActionResult<BorrowRequestResponse>> Apply(Func<Task<BorrowWriteResult>> action)
     {
         var result = await action();

@@ -12,6 +12,10 @@ on the Day 3 item listing commit on `feature/item-listings`.
 4. Account A opens **Borrowing requests** and approves or declines the incoming
    request. A second overlapping request cannot be approved while the first
    remains approved.
+5. For an approved request, Account A chooses **Confirm handover**. Account B
+   then chooses **Confirm receipt**. After using the item, Account B chooses
+   **Start return**, and Account A chooses **Confirm return**. The request is
+   completed and its reserved dates can be approved for another request.
 
 The return date is the first day **after** the reservation. For example, a
 pickup on January 10 and return on January 12 reserves January 10 and 11.
@@ -30,6 +34,10 @@ All endpoints below require a valid access token.
 | POST | `/api/borrowing/{id}/approve` | Owner approves a pending request |
 | POST | `/api/borrowing/{id}/decline` | Owner declines a pending request |
 | POST | `/api/borrowing/{id}/cancel` | Participant cancels a pending or approved request |
+| POST | `/api/borrowing/{id}/handover/confirm-owner` | Owner confirms handover |
+| POST | `/api/borrowing/{id}/handover/confirm-receipt` | Borrower confirms receipt |
+| POST | `/api/borrowing/{id}/return/request` | Borrower starts return |
+| POST | `/api/borrowing/{id}/return/confirm` | Owner confirms return |
 
 The creation body is `{ "listingId": "<uuid>", "startDate": "YYYY-MM-DD",
 "endDate": "YYYY-MM-DD" }`. Both list endpoints support `page` and
@@ -46,10 +54,15 @@ making a simultaneous listing archive or availability edit fail its row-version
 check. Approved reservations block archiving or marking a listing unavailable
 until cancelled.
 
-This batch schedules reservations. Physical handover, active loans, returns,
-donation requests, and exchanges are later Day 4 work. Cancellation is
-available while a request is pending or approved because handover state is not
-implemented yet.
+Approval now creates a separate borrowing transaction in the same database
+transaction. The additive migration creates reserved transactions for existing
+approved requests, so previously approved local requests can continue through
+handover. Each transition checks the signed-in participant and expected state.
+Cancellation is available for pending requests or reserved transactions before
+the borrower confirms receipt. Completing a return changes the request to
+Completed, releasing the date reservation. Donation requests and exchanges
+remain later Day 4 work. The current confirmations are self-reported; physical
+proof such as a transaction QR code is planned for a later milestone.
 
 Run the full backend suite with `dotnet test backend/ShareCircle.slnx` against
 the guarded `sharecircle_test` database. The integration tests include

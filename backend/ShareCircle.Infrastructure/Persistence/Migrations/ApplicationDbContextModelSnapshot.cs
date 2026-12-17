@@ -201,7 +201,75 @@ namespace ShareCircle.Infrastructure.Persistence.Migrations
                         {
                             t.HasCheckConstraint("CK_BorrowRequests_DateRange", "\"EndDate\" > \"StartDate\"");
 
-                            t.HasCheckConstraint("CK_BorrowRequests_Status", "\"Status\" IN ('Pending', 'Approved', 'Declined', 'Cancelled')");
+                            t.HasCheckConstraint("CK_BorrowRequests_Status", "\"Status\" IN ('Pending', 'Approved', 'Declined', 'Cancelled', 'Completed')");
+                        });
+                });
+
+            modelBuilder.Entity("ShareCircle.Domain.Entities.BorrowingTransaction", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("BorrowRequestId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("BorrowerId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTimeOffset?>("BorrowerReceiptConfirmedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateOnly>("EndDate")
+                        .HasColumnType("date");
+
+                    b.Property<Guid>("ListingId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTimeOffset?>("OwnerHandoverConfirmedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid>("OwnerId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTimeOffset?>("ReturnRequestedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateTimeOffset?>("ReturnedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateOnly>("StartDate")
+                        .HasColumnType("date");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<uint>("Version")
+                        .IsConcurrencyToken()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("xid")
+                        .HasColumnName("xmin");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("BorrowRequestId")
+                        .IsUnique();
+
+                    b.HasIndex("ListingId");
+
+                    b.ToTable("BorrowingTransactions", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_BorrowingTransactions_DateRange", "\"EndDate\" > \"StartDate\"");
+
+                            t.HasCheckConstraint("CK_BorrowingTransactions_Status", "\"Status\" IN ('Reserved', 'Active', 'ReturnPending', 'Completed', 'Cancelled')");
                         });
                 });
 
@@ -726,6 +794,17 @@ namespace ShareCircle.Infrastructure.Persistence.Migrations
                     b.Navigation("Listing");
                 });
 
+            modelBuilder.Entity("ShareCircle.Domain.Entities.BorrowingTransaction", b =>
+                {
+                    b.HasOne("ShareCircle.Domain.Entities.BorrowRequest", "Request")
+                        .WithOne("Transaction")
+                        .HasForeignKey("ShareCircle.Domain.Entities.BorrowingTransaction", "BorrowRequestId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Request");
+                });
+
             modelBuilder.Entity("ShareCircle.Domain.Entities.ItemListing", b =>
                 {
                     b.HasOne("ShareCircle.Domain.Entities.ItemCategory", "Category")
@@ -801,6 +880,11 @@ namespace ShareCircle.Infrastructure.Persistence.Migrations
                         .HasForeignKey("UserId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
+                });
+
+            modelBuilder.Entity("ShareCircle.Domain.Entities.BorrowRequest", b =>
+                {
+                    b.Navigation("Transaction");
                 });
 
             modelBuilder.Entity("ShareCircle.Domain.Entities.ItemListing", b =>

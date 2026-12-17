@@ -75,6 +75,7 @@ const borrowRequest: borrowingApi.BorrowRequest = {
   id: 'request-1', listingId: 'item-1', listingTitle: 'Cordless drill',
   ownerId: 'member', borrowerId: 'neighbor', startDate: '2027-01-10',
   endDate: '2027-01-12', status: 'Pending', createdAt: expiresLater(), updatedAt: expiresLater(),
+  transactionStatus: null, ownerHandoverConfirmed: false, borrowerReceiptConfirmed: false,
 }
 
 function expiresLater() {
@@ -380,5 +381,23 @@ describe('item discovery and listing management', () => {
     await user.click(await screen.findByRole('button', { name: 'Approve' }))
     expect(borrowingApi.changeBorrowRequest).toHaveBeenCalledWith('restored', 'request-1', 'approve')
     expect(await screen.findByText('Approved')).toBeInTheDocument()
+  })
+
+  it('lets an owner confirm handover and shows the next participant step', async () => {
+    vi.mocked(api.refreshBrowserSession).mockResolvedValue({ accessToken: 'restored', accessTokenExpiresAt: expiresLater() })
+    let confirmed = false
+    vi.mocked(borrowingApi.getBorrowRequests).mockImplementation(async (_token, direction) => {
+      const items = direction === 'incoming' ? [{ ...borrowRequest, status: 'Approved' as const,
+        transactionStatus: 'Reserved' as const, ownerHandoverConfirmed: confirmed }] : []
+      return { items, page: 1, pageSize: 20, totalCount: items.length }
+    })
+    vi.mocked(borrowingApi.changeBorrowRequest).mockImplementation(async () => {
+      confirmed = true
+      return { ...borrowRequest, status: 'Approved', transactionStatus: 'Reserved', ownerHandoverConfirmed: true }
+    })
+    const user = open('/borrowing')
+    await user.click(await screen.findByRole('button', { name: 'Confirm handover' }))
+    expect(borrowingApi.changeBorrowRequest).toHaveBeenCalledWith('restored', 'request-1', 'handover/confirm-owner')
+    expect(await screen.findByText(/Owner confirmed; waiting for borrower/)).toBeInTheDocument()
   })
 })

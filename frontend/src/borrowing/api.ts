@@ -1,6 +1,8 @@
 import axios from 'axios'
 
-export type BorrowStatus = 'Pending' | 'Approved' | 'Declined' | 'Cancelled'
+export type BorrowStatus = 'Pending' | 'Approved' | 'Declined' | 'Cancelled' | 'Completed'
+export type TransactionStatus = 'Reserved' | 'Active' | 'ReturnPending' | 'Completed' | 'Cancelled'
+export type BorrowAction = 'approve' | 'decline' | 'cancel' | 'handover/confirm-owner' | 'handover/confirm-receipt' | 'return/request' | 'return/confirm'
 
 export interface BorrowRequest {
   id: string
@@ -13,6 +15,9 @@ export interface BorrowRequest {
   status: BorrowStatus
   createdAt: string
   updatedAt: string
+  transactionStatus: TransactionStatus | null
+  ownerHandoverConfirmed: boolean
+  borrowerReceiptConfirmed: boolean
 }
 
 export interface BorrowRequestPage {
@@ -42,6 +47,6 @@ export async function getBorrowRequests(token: string, direction: 'outgoing' | '
   return (await api.get<BorrowRequestPage>(`/${direction}`, { headers: bearer(token), params: { page } })).data
 }
 
-export async function changeBorrowRequest(token: string, id: string, action: 'approve' | 'decline' | 'cancel') {
+export async function changeBorrowRequest(token: string, id: string, action: BorrowAction) {
   return (await api.post<BorrowRequest>(`/${encodeURIComponent(id)}/${action}`, undefined, { headers: bearer(token) })).data
 }

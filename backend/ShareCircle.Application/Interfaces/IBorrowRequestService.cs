@@ -16,4 +16,12 @@ public interface IBorrowRequestService
     Task<BorrowWriteResult> DeclineAsync(Guid ownerId, Guid requestId, CancellationToken cancellationToken);
 
     Task<BorrowWriteResult> CancelAsync(Guid participantId, Guid requestId, CancellationToken cancellationToken);
+
+    Task<BorrowWriteResult> ConfirmOwnerHandoverAsync(Guid ownerId, Guid requestId, CancellationToken cancellationToken);
+
+    Task<BorrowWriteResult> ConfirmBorrowerReceiptAsync(Guid borrowerId, Guid requestId, CancellationToken cancellationToken);
+
+    Task<BorrowWriteResult> RequestReturnAsync(Guid borrowerId, Guid requestId, CancellationToken cancellationToken);
+
+    Task<BorrowWriteResult> ConfirmReturnAsync(Guid ownerId, Guid requestId, CancellationToken cancellationToken);
 }

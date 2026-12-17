@@ -13,7 +13,7 @@ public sealed class BorrowRequestConfiguration : IEntityTypeConfiguration<Borrow
         {
             table.HasCheckConstraint("CK_BorrowRequests_DateRange", "\"EndDate\" > \"StartDate\"");
             table.HasCheckConstraint("CK_BorrowRequests_Status",
-                "\"Status\" IN ('Pending', 'Approved', 'Declined', 'Cancelled')");
+                "\"Status\" IN ('Pending', 'Approved', 'Declined', 'Cancelled', 'Completed')");
         });
         builder.HasKey(request => request.Id);
         builder.Property(request => request.Status).HasConversion<string>().HasMaxLength(16);

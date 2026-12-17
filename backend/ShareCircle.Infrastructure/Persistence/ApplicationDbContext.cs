@@ -35,6 +35,8 @@ public class ApplicationDbContext
 
     public DbSet<BorrowRequest> BorrowRequests => Set<BorrowRequest>();
 
+    public DbSet<BorrowingTransaction> BorrowingTransactions => Set<BorrowingTransaction>();
+
     // Call within a transaction to serialize session issuance with password changes.
     internal async Task<ApplicationUser?> LockUserAsync(Guid userId, CancellationToken cancellationToken)
     {

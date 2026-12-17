@@ -7,6 +7,7 @@ public sealed class BorrowRequest
     public Guid Id { get; init; } = Guid.NewGuid();
     public Guid ListingId { get; init; }
     public ItemListing Listing { get; set; } = null!;
+    public BorrowingTransaction? Transaction { get; set; }
     public Guid BorrowerId { get; init; }
     public DateOnly StartDate { get; init; }
     public DateOnly EndDate { get; init; }
@@ -49,6 +50,15 @@ public sealed class BorrowRequest
         }
 
         Status = BorrowRequestStatus.Cancelled;
+        UpdatedAt = now;
+        return true;
+    }
+
+    public bool Complete(DateTimeOffset now)
+    {
+        if (Status != BorrowRequestStatus.Approved ||
+            Transaction?.Status != BorrowingTransactionStatus.Completed) return false;
+        Status = BorrowRequestStatus.Completed;
         UpdatedAt = now;
         return true;
     }
