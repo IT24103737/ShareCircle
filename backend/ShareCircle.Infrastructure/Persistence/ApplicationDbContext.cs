@@ -34,6 +34,7 @@ public class ApplicationDbContext
     public DbSet<ListingPhoto> ListingPhotos => Set<ListingPhoto>();
 
     public DbSet<BorrowRequest> BorrowRequests => Set<BorrowRequest>();
+    public DbSet<DonationRequest> DonationRequests => Set<DonationRequest>();
 
     public DbSet<BorrowingTransaction> BorrowingTransactions => Set<BorrowingTransaction>();
 

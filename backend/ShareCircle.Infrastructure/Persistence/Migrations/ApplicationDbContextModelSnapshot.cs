@@ -273,6 +273,61 @@ namespace ShareCircle.Infrastructure.Persistence.Migrations
                         });
                 });
 
+            modelBuilder.Entity("ShareCircle.Domain.Entities.DonationRequest", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTimeOffset?>("CompletedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid>("ListingId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTimeOffset?>("OwnerHandoverConfirmedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid>("RecipientId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<uint>("Version")
+                        .IsConcurrencyToken()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("xid")
+                        .HasColumnName("xmin");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ListingId")
+                        .IsUnique()
+                        .HasFilter("\"Status\" = 'Approved'");
+
+                    b.HasIndex("ListingId", "Status");
+
+                    b.HasIndex("RecipientId", "ListingId")
+                        .IsUnique()
+                        .HasFilter("\"Status\" IN ('Pending', 'Approved')");
+
+                    b.HasIndex("RecipientId", "CreatedAt", "Id");
+
+                    b.ToTable("DonationRequests", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_DonationRequests_Status", "\"Status\" IN ('Pending', 'Approved', 'Declined', 'Cancelled', 'Completed')");
+                        });
+                });
+
             modelBuilder.Entity("ShareCircle.Domain.Entities.ItemCategory", b =>
                 {
                     b.Property<Guid>("Id")
@@ -803,6 +858,23 @@ namespace ShareCircle.Infrastructure.Persistence.Migrations
                         .IsRequired();
 
                     b.Navigation("Request");
+                });
+
+            modelBuilder.Entity("ShareCircle.Domain.Entities.DonationRequest", b =>
+                {
+                    b.HasOne("ShareCircle.Domain.Entities.ItemListing", "Listing")
+                        .WithMany()
+                        .HasForeignKey("ListingId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("ShareCircle.Infrastructure.Identity.ApplicationUser", null)
+                        .WithMany()
+                        .HasForeignKey("RecipientId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("Listing");
                 });
 
             modelBuilder.Entity("ShareCircle.Domain.Entities.ItemListing", b =>

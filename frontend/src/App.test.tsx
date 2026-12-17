@@ -9,6 +9,7 @@ import * as itemsApi from './items/api'
 import * as photo from './items/photo'
 import * as profilesApi from './profiles/api'
 import * as borrowingApi from './borrowing/api'
+import * as donationsApi from './donations/api'
 
 vi.mock('./auth/api', async (importOriginal) => ({
   ...await importOriginal<typeof api>(),
@@ -56,6 +57,12 @@ vi.mock('./borrowing/api', () => ({
   changeBorrowRequest: vi.fn(),
 }))
 
+vi.mock('./donations/api', () => ({
+  createDonationRequest: vi.fn(),
+  getDonationRequests: vi.fn(),
+  changeDonationRequest: vi.fn(),
+}))
+
 const email = 'member@example.test'
 const password = 'Example@123'
 const profile = { userId: 'member', email, firstName: 'Sam', lastName: 'N', roles: ['User'] }
@@ -76,6 +83,11 @@ const borrowRequest: borrowingApi.BorrowRequest = {
   ownerId: 'member', borrowerId: 'neighbor', startDate: '2027-01-10',
   endDate: '2027-01-12', status: 'Pending', createdAt: expiresLater(), updatedAt: expiresLater(),
   transactionStatus: null, ownerHandoverConfirmed: false, borrowerReceiptConfirmed: false,
+}
+const donationRequest: donationsApi.DonationRequest = {
+  id: 'donation-1', listingId: 'item-1', listingTitle: 'Cordless drill',
+  ownerId: 'member', recipientId: 'neighbor', status: 'Pending',
+  ownerHandoverConfirmed: false, createdAt: expiresLater(), updatedAt: expiresLater(),
 }
 
 function expiresLater() {
@@ -121,6 +133,8 @@ beforeEach(() => {
   vi.mocked(profilesApi.updateMyPublicProfile).mockResolvedValue({ ...publicProfile, userId: 'member' })
   vi.mocked(borrowingApi.getBorrowRequests).mockResolvedValue({ items: [], page: 1, pageSize: 20, totalCount: 0 })
   vi.mocked(borrowingApi.createBorrowRequest).mockResolvedValue(borrowRequest)
+  vi.mocked(donationsApi.getDonationRequests).mockResolvedValue({ items: [], page: 1, pageSize: 20, totalCount: 0 })
+  vi.mocked(donationsApi.createDonationRequest).mockResolvedValue(donationRequest)
 })
 
 describe('ShareCircle browser authentication', () => {
@@ -399,5 +413,35 @@ describe('item discovery and listing management', () => {
     await user.click(await screen.findByRole('button', { name: 'Confirm handover' }))
     expect(borrowingApi.changeBorrowRequest).toHaveBeenCalledWith('restored', 'request-1', 'handover/confirm-owner')
     expect(await screen.findByText(/Owner confirmed; waiting for borrower/)).toBeInTheDocument()
+  })
+
+  it('sends a donation request for a neighbor donation listing', async () => {
+    vi.mocked(api.refreshBrowserSession).mockResolvedValue({ accessToken: 'restored', accessTokenExpiresAt: expiresLater() })
+    vi.mocked(itemsApi.getListing).mockResolvedValue({ ...listing, ownerId: 'neighbor', listingType: 'Donate' })
+    const user = open('/listings/item-1')
+    await user.click(await screen.findByRole('button', { name: 'Request donation' }))
+    expect(donationsApi.createDonationRequest).toHaveBeenCalledWith('restored', 'item-1')
+    expect(await screen.findByText('Donation request sent. The owner can now review it.')).toBeInTheDocument()
+  })
+
+  it('lets a donation owner approve and confirm handover', async () => {
+    vi.mocked(api.refreshBrowserSession).mockResolvedValue({ accessToken: 'restored', accessTokenExpiresAt: expiresLater() })
+    let step = 0
+    vi.mocked(donationsApi.getDonationRequests).mockImplementation(async (_token, direction) => {
+      const items = direction === 'incoming' ? [{ ...donationRequest,
+        status: step > 0 ? 'Approved' as const : 'Pending' as const,
+        ownerHandoverConfirmed: step > 1 }] : []
+      return { items, page: 1, pageSize: 20, totalCount: items.length }
+    })
+    vi.mocked(donationsApi.changeDonationRequest).mockImplementation(async () => {
+      step++
+      return { ...donationRequest, status: 'Approved', ownerHandoverConfirmed: step > 1 }
+    })
+    const user = open('/donations')
+    await user.click(await screen.findByRole('button', { name: 'Approve donation' }))
+    await user.click(await screen.findByRole('button', { name: 'Confirm handover' }))
+    expect(donationsApi.changeDonationRequest).toHaveBeenNthCalledWith(1, 'restored', 'donation-1', 'approve')
+    expect(donationsApi.changeDonationRequest).toHaveBeenNthCalledWith(2, 'restored', 'donation-1', 'handover/confirm-owner')
+    expect(await screen.findByText('Owner confirmed; waiting for recipient')).toBeInTheDocument()
   })
 })

@@ -12,6 +12,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using ShareCircle.Application.DTOs.Auth;
 using ShareCircle.Application.DTOs.Borrowing;
+using ShareCircle.Application.DTOs.Donations;
 using ShareCircle.Application.DTOs.Items;
 using ShareCircle.Application.DTOs.Profiles;
 using ShareCircle.Domain.Constants;
@@ -51,6 +52,8 @@ public sealed class ItemCatalogApiTests : IClassFixture<DatabaseFixture>, IAsync
         await using var context = _database.CreateContext();
         if (_userIds.Count > 0)
         {
+            await context.DonationRequests.Where(request => _userIds.Contains(request.RecipientId) ||
+                _userIds.Contains(request.Listing.OwnerId)).ExecuteDeleteAsync();
             await context.BorrowRequests.Where(request => _userIds.Contains(request.BorrowerId) ||
                 _userIds.Contains(request.Listing.OwnerId)).ExecuteDeleteAsync();
             await context.ItemListings.Where(listing => _userIds.Contains(listing.OwnerId)).ExecuteDeleteAsync();
@@ -621,6 +624,69 @@ public sealed class ItemCatalogApiTests : IClassFixture<DatabaseFixture>, IAsync
         Assert.Equal(HttpStatusCode.OK, newApproval.StatusCode);
     }
 
+    [Fact]
+    public async Task Donations_OnlyOwnerCanApproveAndHandoverRequiresBothPeople()
+    {
+        var (_, ownerClient) = await SignInAsync();
+        var (_, recipientClient) = await SignInAsync();
+        var (_, otherClient) = await SignInAsync();
+        using var owner = ownerClient;
+        using var recipient = recipientClient;
+        using var other = otherClient;
+        var listing = await CreateListingAsync(owner, Request(await CategoryAsync(), type: ListingType.Donate));
+        using var anonymous = await _guest.PostAsJsonAsync("/api/donations", new { listingId = listing.Id });
+        Assert.Equal(HttpStatusCode.Unauthorized, anonymous.StatusCode);
+        var request = await CreateDonationAsync(recipient, listing.Id);
+        var competing = await CreateDonationAsync(other, listing.Id);
+        var path = $"/api/donations/{request.Id}";
+
+        using var wrongApproval = await recipient.PostAsync($"{path}/approve", null);
+        using var prematureReceipt = await recipient.PostAsync($"{path}/handover/confirm-receipt", null);
+        Assert.Equal(HttpStatusCode.NotFound, wrongApproval.StatusCode);
+        Assert.Equal(HttpStatusCode.Conflict, prematureReceipt.StatusCode);
+        using var approve = await owner.PostAsync($"{path}/approve", null);
+        Assert.Equal(HttpStatusCode.OK, approve.StatusCode);
+        Assert.Equal(DonationRequestStatus.Approved,
+            (await approve.Content.ReadFromJsonAsync<DonationRequestResponse>())!.Status);
+        using var competingApproval = await owner.PostAsync($"/api/donations/{competing.Id}/approve", null);
+        Assert.Equal(HttpStatusCode.Conflict, competingApproval.StatusCode);
+        using var archiveBlocked = await owner.DeleteAsync($"{ListingsPath}/{listing.Id}");
+        Assert.Equal(HttpStatusCode.Conflict, archiveBlocked.StatusCode);
+
+        using var handover = await owner.PostAsync($"{path}/handover/confirm-owner", null);
+        Assert.True((await handover.Content.ReadFromJsonAsync<DonationRequestResponse>())!.OwnerHandoverConfirmed);
+        using var wrongReceipt = await other.PostAsync($"{path}/handover/confirm-receipt", null);
+        Assert.Equal(HttpStatusCode.NotFound, wrongReceipt.StatusCode);
+        using var receipt = await recipient.PostAsync($"{path}/handover/confirm-receipt", null);
+        Assert.Equal(DonationRequestStatus.Completed,
+            (await receipt.Content.ReadFromJsonAsync<DonationRequestResponse>())!.Status);
+        using var noLongerPublic = await _guest.GetAsync($"{ListingsPath}/{listing.Id}");
+        Assert.Equal(HttpStatusCode.NotFound, noLongerPublic.StatusCode);
+        using var cannotApproveAfterCompletion = await owner.PostAsync($"/api/donations/{competing.Id}/approve", null);
+        Assert.Equal(HttpStatusCode.Conflict, cannotApproveAfterCompletion.StatusCode);
+    }
+
+    [Fact]
+    public async Task Donations_CancelApprovedRequestReopensListingForAnotherRecipient()
+    {
+        var (_, ownerClient) = await SignInAsync();
+        var (_, firstClient) = await SignInAsync();
+        var (_, secondClient) = await SignInAsync();
+        using var owner = ownerClient;
+        using var first = firstClient;
+        using var second = secondClient;
+        var listing = await CreateListingAsync(owner, Request(await CategoryAsync(), type: ListingType.Donate));
+        var firstRequest = await CreateDonationAsync(first, listing.Id);
+        var secondRequest = await CreateDonationAsync(second, listing.Id);
+        using var approval = await owner.PostAsync($"/api/donations/{firstRequest.Id}/approve", null);
+        Assert.Equal(HttpStatusCode.OK, approval.StatusCode);
+        using var cancelled = await first.PostAsync($"/api/donations/{firstRequest.Id}/cancel", null);
+        Assert.Equal(DonationRequestStatus.Cancelled,
+            (await cancelled.Content.ReadFromJsonAsync<DonationRequestResponse>())!.Status);
+        using var anotherApproval = await owner.PostAsync($"/api/donations/{secondRequest.Id}/approve", null);
+        Assert.Equal(HttpStatusCode.OK, anotherApproval.StatusCode);
+    }
+
     private HttpClient CreateClient() => _factory.CreateClient(new WebApplicationFactoryClientOptions
     {
         BaseAddress = new Uri("https://localhost"),
@@ -705,6 +771,13 @@ public sealed class ItemCatalogApiTests : IClassFixture<DatabaseFixture>, IAsync
         });
         Assert.Equal(HttpStatusCode.Created, response.StatusCode);
         return (await response.Content.ReadFromJsonAsync<BorrowRequestResponse>())!;
+    }
+
+    private static async Task<DonationRequestResponse> CreateDonationAsync(HttpClient client, Guid listingId)
+    {
+        using var response = await client.PostAsJsonAsync("/api/donations", new { listingId });
+        Assert.Equal(HttpStatusCode.Created, response.StatusCode);
+        return (await response.Content.ReadFromJsonAsync<DonationRequestResponse>())!;
     }
 
     private static async Task<HttpResponseMessage> UploadPhotoAsync(HttpClient client, string path, byte[] bytes)

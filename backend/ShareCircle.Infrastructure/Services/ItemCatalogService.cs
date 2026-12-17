@@ -208,6 +208,12 @@ internal sealed class ItemCatalogService(ApplicationDbContext context) : IItemCa
             return new ListingWriteResult(ListingWriteStatus.Conflict);
         }
 
+        if (await context.DonationRequests.AnyAsync(donation => donation.ListingId == id &&
+            donation.Status == DonationRequestStatus.Approved, cancellationToken))
+        {
+            return new ListingWriteResult(ListingWriteStatus.Conflict);
+        }
+
         ApplyRequest(listing, category, request, DateTimeOffset.UtcNow);
         return await TrySaveAsync(cancellationToken)
             ? new ListingWriteResult(ListingWriteStatus.Saved, MapListing(listing))
@@ -228,7 +234,9 @@ internal sealed class ItemCatalogService(ApplicationDbContext context) : IItemCa
         }
 
         if (await context.BorrowRequests.AnyAsync(borrowing => borrowing.ListingId == id &&
-            borrowing.Status == BorrowRequestStatus.Approved, cancellationToken))
+            borrowing.Status == BorrowRequestStatus.Approved, cancellationToken) ||
+            await context.DonationRequests.AnyAsync(donation => donation.ListingId == id &&
+                donation.Status == DonationRequestStatus.Approved, cancellationToken))
         {
             return ListingWriteStatus.Conflict;
         }
