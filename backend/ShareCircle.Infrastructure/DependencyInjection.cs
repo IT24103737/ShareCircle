@@ -44,6 +44,7 @@ public static class DependencyInjection
         services.AddScoped<IPublicProfileService, PublicProfileService>();
         services.AddScoped<IBorrowRequestService, BorrowRequestService>();
         services.AddScoped<IDonationRequestService, DonationRequestService>();
+        services.AddScoped<IExchangeRequestService, ExchangeRequestService>();
 
         // Register Data Protection services
         services.AddDataProtection();

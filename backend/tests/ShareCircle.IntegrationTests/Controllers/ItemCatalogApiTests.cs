@@ -13,6 +13,7 @@ using Microsoft.Extensions.DependencyInjection;
 using ShareCircle.Application.DTOs.Auth;
 using ShareCircle.Application.DTOs.Borrowing;
 using ShareCircle.Application.DTOs.Donations;
+using ShareCircle.Application.DTOs.Exchanges;
 using ShareCircle.Application.DTOs.Items;
 using ShareCircle.Application.DTOs.Profiles;
 using ShareCircle.Domain.Constants;
@@ -52,6 +53,8 @@ public sealed class ItemCatalogApiTests : IClassFixture<DatabaseFixture>, IAsync
         await using var context = _database.CreateContext();
         if (_userIds.Count > 0)
         {
+            await context.ExchangeRequests.Where(request => _userIds.Contains(request.RequesterId) ||
+                _userIds.Contains(request.RequestedListing.OwnerId)).ExecuteDeleteAsync();
             await context.DonationRequests.Where(request => _userIds.Contains(request.RecipientId) ||
                 _userIds.Contains(request.Listing.OwnerId)).ExecuteDeleteAsync();
             await context.BorrowRequests.Where(request => _userIds.Contains(request.BorrowerId) ||
@@ -687,6 +690,79 @@ public sealed class ItemCatalogApiTests : IClassFixture<DatabaseFixture>, IAsync
         Assert.Equal(HttpStatusCode.OK, anotherApproval.StatusCode);
     }
 
+    [Fact]
+    public async Task Exchanges_TwoMembersConfirmAndBothListingsAreArchived()
+    {
+        var (_, ownerClient) = await SignInAsync();
+        var (_, requesterClient) = await SignInAsync();
+        var (_, otherClient) = await SignInAsync();
+        using var owner = ownerClient;
+        using var requester = requesterClient;
+        using var other = otherClient;
+        var category = await CategoryAsync();
+        var wanted = await CreateListingAsync(owner, Request(category, "Owner item", ListingType.Exchange));
+        var offered = await CreateListingAsync(requester, Request(category, "Requester item", ListingType.Exchange));
+        var otherOffer = await CreateListingAsync(other, Request(category, "Other item", ListingType.Exchange));
+        using var anonymous = await _guest.PostAsJsonAsync("/api/exchanges",
+            new CreateExchangeRequest(wanted.Id, offered.Id));
+        Assert.Equal(HttpStatusCode.Unauthorized, anonymous.StatusCode);
+        var request = await CreateExchangeAsync(requester, wanted.Id, offered.Id);
+        var competing = await CreateExchangeAsync(other, wanted.Id, otherOffer.Id);
+        var path = $"/api/exchanges/{request.Id}";
+
+        using var wrongApproval = await requester.PostAsync($"{path}/approve", null);
+        Assert.Equal(HttpStatusCode.NotFound, wrongApproval.StatusCode);
+        using var approve = await owner.PostAsync($"{path}/approve", null);
+        Assert.Equal(HttpStatusCode.OK, approve.StatusCode);
+        using var competingApproval = await owner.PostAsync($"/api/exchanges/{competing.Id}/approve", null);
+        Assert.Equal(HttpStatusCode.Conflict, competingApproval.StatusCode);
+        using var ownerArchive = await owner.DeleteAsync($"{ListingsPath}/{wanted.Id}");
+        using var requesterArchive = await requester.DeleteAsync($"{ListingsPath}/{offered.Id}");
+        Assert.Equal(HttpStatusCode.Conflict, ownerArchive.StatusCode);
+        Assert.Equal(HttpStatusCode.Conflict, requesterArchive.StatusCode);
+        using var wrongConfirmation = await other.PostAsync($"{path}/confirm", null);
+        Assert.Equal(HttpStatusCode.NotFound, wrongConfirmation.StatusCode);
+
+        using var firstConfirmation = await requester.PostAsync($"{path}/confirm", null);
+        var firstState = await firstConfirmation.Content.ReadFromJsonAsync<ExchangeRequestResponse>();
+        Assert.Equal(ExchangeRequestStatus.Approved, firstState!.Status);
+        Assert.True(firstState.RequesterConfirmed);
+        Assert.False(firstState.OwnerConfirmed);
+        using var cancelAfterHandover = await owner.PostAsync($"{path}/cancel", null);
+        Assert.Equal(HttpStatusCode.Conflict, cancelAfterHandover.StatusCode);
+        using var finish = await owner.PostAsync($"{path}/confirm", null);
+        Assert.Equal(ExchangeRequestStatus.Completed,
+            (await finish.Content.ReadFromJsonAsync<ExchangeRequestResponse>())!.Status);
+        using var wantedGone = await _guest.GetAsync($"{ListingsPath}/{wanted.Id}");
+        using var offeredGone = await _guest.GetAsync($"{ListingsPath}/{offered.Id}");
+        Assert.Equal(HttpStatusCode.NotFound, wantedGone.StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, offeredGone.StatusCode);
+    }
+
+    [Fact]
+    public async Task Exchanges_CancellingBeforeConfirmationReleasesBothListings()
+    {
+        var (_, ownerClient) = await SignInAsync();
+        var (_, requesterClient) = await SignInAsync();
+        using var owner = ownerClient;
+        using var requester = requesterClient;
+        var category = await CategoryAsync();
+        var wanted = await CreateListingAsync(owner, Request(category, "Owner item", ListingType.Exchange));
+        var offered = await CreateListingAsync(requester, Request(category, "Requester item", ListingType.Exchange));
+        var request = await CreateExchangeAsync(requester, wanted.Id, offered.Id);
+        using var duplicate = await requester.PostAsJsonAsync("/api/exchanges",
+            new CreateExchangeRequest(wanted.Id, offered.Id));
+        Assert.Equal(HttpStatusCode.Conflict, duplicate.StatusCode);
+        using var approve = await owner.PostAsync($"/api/exchanges/{request.Id}/approve", null);
+        Assert.Equal(HttpStatusCode.OK, approve.StatusCode);
+        using var cancel = await requester.PostAsync($"/api/exchanges/{request.Id}/cancel", null);
+        Assert.Equal(ExchangeRequestStatus.Cancelled,
+            (await cancel.Content.ReadFromJsonAsync<ExchangeRequestResponse>())!.Status);
+        var replacement = await CreateExchangeAsync(requester, wanted.Id, offered.Id);
+        using var replacementApproval = await owner.PostAsync($"/api/exchanges/{replacement.Id}/approve", null);
+        Assert.Equal(HttpStatusCode.OK, replacementApproval.StatusCode);
+    }
+
     private HttpClient CreateClient() => _factory.CreateClient(new WebApplicationFactoryClientOptions
     {
         BaseAddress = new Uri("https://localhost"),
@@ -778,6 +854,15 @@ public sealed class ItemCatalogApiTests : IClassFixture<DatabaseFixture>, IAsync
         using var response = await client.PostAsJsonAsync("/api/donations", new { listingId });
         Assert.Equal(HttpStatusCode.Created, response.StatusCode);
         return (await response.Content.ReadFromJsonAsync<DonationRequestResponse>())!;
+    }
+
+    private static async Task<ExchangeRequestResponse> CreateExchangeAsync(HttpClient client,
+        Guid requestedListingId, Guid offeredListingId)
+    {
+        using var response = await client.PostAsJsonAsync("/api/exchanges",
+            new CreateExchangeRequest(requestedListingId, offeredListingId));
+        Assert.Equal(HttpStatusCode.Created, response.StatusCode);
+        return (await response.Content.ReadFromJsonAsync<ExchangeRequestResponse>())!;
     }
 
     private static async Task<HttpResponseMessage> UploadPhotoAsync(HttpClient client, string path, byte[] bytes)

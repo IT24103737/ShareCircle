@@ -328,6 +328,67 @@ namespace ShareCircle.Infrastructure.Persistence.Migrations
                         });
                 });
 
+            modelBuilder.Entity("ShareCircle.Domain.Entities.ExchangeRequest", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTimeOffset?>("CompletedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid>("OfferedListingId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTimeOffset?>("OwnerConfirmedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid>("RequestedListingId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTimeOffset?>("RequesterConfirmedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid>("RequesterId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<uint>("Version")
+                        .IsConcurrencyToken()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("xid")
+                        .HasColumnName("xmin");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("OfferedListingId", "Status");
+
+                    b.HasIndex("RequestedListingId", "Status");
+
+                    b.HasIndex("RequesterId", "CreatedAt", "Id");
+
+                    b.HasIndex("RequesterId", "RequestedListingId", "OfferedListingId")
+                        .IsUnique()
+                        .HasFilter("\"Status\" IN ('Pending', 'Approved')");
+
+                    b.ToTable("ExchangeRequests", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_ExchangeRequests_DifferentListings", "\"RequestedListingId\" <> \"OfferedListingId\"");
+
+                            t.HasCheckConstraint("CK_ExchangeRequests_Status", "\"Status\" IN ('Pending', 'Approved', 'Declined', 'Cancelled', 'Completed')");
+                        });
+                });
+
             modelBuilder.Entity("ShareCircle.Domain.Entities.ItemCategory", b =>
                 {
                     b.Property<Guid>("Id")
@@ -875,6 +936,31 @@ namespace ShareCircle.Infrastructure.Persistence.Migrations
                         .IsRequired();
 
                     b.Navigation("Listing");
+                });
+
+            modelBuilder.Entity("ShareCircle.Domain.Entities.ExchangeRequest", b =>
+                {
+                    b.HasOne("ShareCircle.Domain.Entities.ItemListing", "OfferedListing")
+                        .WithMany()
+                        .HasForeignKey("OfferedListingId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("ShareCircle.Domain.Entities.ItemListing", "RequestedListing")
+                        .WithMany()
+                        .HasForeignKey("RequestedListingId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("ShareCircle.Infrastructure.Identity.ApplicationUser", null)
+                        .WithMany()
+                        .HasForeignKey("RequesterId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("OfferedListing");
+
+                    b.Navigation("RequestedListing");
                 });
 
             modelBuilder.Entity("ShareCircle.Domain.Entities.ItemListing", b =>

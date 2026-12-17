@@ -142,6 +142,7 @@ internal sealed class ItemCatalogService(ApplicationDbContext context) : IItemCa
     {
         var listing = await FindOwnedListingAsync(ownerId, listingId, cancellationToken);
         if (listing is null || listing.Status == ListingStatus.Archived) return ListingWriteStatus.NotFound;
+        if (await HasApprovedTransferAsync(listingId, cancellationToken)) return ListingWriteStatus.Conflict;
 
         var clean = PngPhotoSanitizer.Sanitize(input);
         if (clean is null) return ListingWriteStatus.InvalidPhoto;
@@ -164,6 +165,7 @@ internal sealed class ItemCatalogService(ApplicationDbContext context) : IItemCa
     {
         var listing = await FindOwnedListingAsync(ownerId, listingId, cancellationToken);
         if (listing is null || listing.Status == ListingStatus.Archived) return ListingWriteStatus.NotFound;
+        if (await HasApprovedTransferAsync(listingId, cancellationToken)) return ListingWriteStatus.Conflict;
         if (listing.Photo is null) return ListingWriteStatus.Saved;
 
         context.ListingPhotos.Remove(listing.Photo);
@@ -208,8 +210,7 @@ internal sealed class ItemCatalogService(ApplicationDbContext context) : IItemCa
             return new ListingWriteResult(ListingWriteStatus.Conflict);
         }
 
-        if (await context.DonationRequests.AnyAsync(donation => donation.ListingId == id &&
-            donation.Status == DonationRequestStatus.Approved, cancellationToken))
+        if (await HasApprovedTransferAsync(id, cancellationToken))
         {
             return new ListingWriteResult(ListingWriteStatus.Conflict);
         }
@@ -235,8 +236,7 @@ internal sealed class ItemCatalogService(ApplicationDbContext context) : IItemCa
 
         if (await context.BorrowRequests.AnyAsync(borrowing => borrowing.ListingId == id &&
             borrowing.Status == BorrowRequestStatus.Approved, cancellationToken) ||
-            await context.DonationRequests.AnyAsync(donation => donation.ListingId == id &&
-                donation.Status == DonationRequestStatus.Approved, cancellationToken))
+            await HasApprovedTransferAsync(id, cancellationToken))
         {
             return ListingWriteStatus.Conflict;
         }
@@ -244,6 +244,13 @@ internal sealed class ItemCatalogService(ApplicationDbContext context) : IItemCa
         listing.Archive(DateTimeOffset.UtcNow);
         return await TrySaveAsync(cancellationToken) ? ListingWriteStatus.Saved : ListingWriteStatus.Conflict;
     }
+
+    private async Task<bool> HasApprovedTransferAsync(Guid listingId, CancellationToken cancellationToken) =>
+        await context.DonationRequests.AnyAsync(donation => donation.ListingId == listingId &&
+            donation.Status == DonationRequestStatus.Approved, cancellationToken) ||
+        await context.ExchangeRequests.AnyAsync(exchange =>
+            (exchange.RequestedListingId == listingId || exchange.OfferedListingId == listingId) &&
+            exchange.Status == ExchangeRequestStatus.Approved, cancellationToken);
 
     private IQueryable<ItemListing> PublicListings() => context.ItemListings.AsNoTracking()
         .Where(listing => listing.Status != ListingStatus.Archived && listing.Category.IsActive &&

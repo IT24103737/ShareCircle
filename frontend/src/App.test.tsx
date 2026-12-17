@@ -10,6 +10,7 @@ import * as photo from './items/photo'
 import * as profilesApi from './profiles/api'
 import * as borrowingApi from './borrowing/api'
 import * as donationsApi from './donations/api'
+import * as exchangesApi from './exchanges/api'
 
 vi.mock('./auth/api', async (importOriginal) => ({
   ...await importOriginal<typeof api>(),
@@ -63,6 +64,13 @@ vi.mock('./donations/api', () => ({
   changeDonationRequest: vi.fn(),
 }))
 
+vi.mock('./exchanges/api', () => ({
+  getMyExchangeOffers: vi.fn(),
+  createExchangeRequest: vi.fn(),
+  getExchangeRequests: vi.fn(),
+  changeExchangeRequest: vi.fn(),
+}))
+
 const email = 'member@example.test'
 const password = 'Example@123'
 const profile = { userId: 'member', email, firstName: 'Sam', lastName: 'N', roles: ['User'] }
@@ -88,6 +96,12 @@ const donationRequest: donationsApi.DonationRequest = {
   id: 'donation-1', listingId: 'item-1', listingTitle: 'Cordless drill',
   ownerId: 'member', recipientId: 'neighbor', status: 'Pending',
   ownerHandoverConfirmed: false, createdAt: expiresLater(), updatedAt: expiresLater(),
+}
+const exchangeRequest: exchangesApi.ExchangeRequest = {
+  id: 'exchange-1', requestedListingId: 'item-1', requestedListingTitle: 'Cordless drill',
+  requestedOwnerId: 'neighbor', offeredListingId: 'item-2', offeredListingTitle: 'Garden rake',
+  requesterId: 'member', status: 'Pending', requesterConfirmed: false, ownerConfirmed: false,
+  createdAt: expiresLater(), updatedAt: expiresLater(),
 }
 
 function expiresLater() {
@@ -135,6 +149,9 @@ beforeEach(() => {
   vi.mocked(borrowingApi.createBorrowRequest).mockResolvedValue(borrowRequest)
   vi.mocked(donationsApi.getDonationRequests).mockResolvedValue({ items: [], page: 1, pageSize: 20, totalCount: 0 })
   vi.mocked(donationsApi.createDonationRequest).mockResolvedValue(donationRequest)
+  vi.mocked(exchangesApi.getMyExchangeOffers).mockResolvedValue([])
+  vi.mocked(exchangesApi.getExchangeRequests).mockResolvedValue({ items: [], page: 1, pageSize: 20, totalCount: 0 })
+  vi.mocked(exchangesApi.createExchangeRequest).mockResolvedValue(exchangeRequest)
 })
 
 describe('ShareCircle browser authentication', () => {
@@ -443,5 +460,34 @@ describe('item discovery and listing management', () => {
     expect(donationsApi.changeDonationRequest).toHaveBeenNthCalledWith(1, 'restored', 'donation-1', 'approve')
     expect(donationsApi.changeDonationRequest).toHaveBeenNthCalledWith(2, 'restored', 'donation-1', 'handover/confirm-owner')
     expect(await screen.findByText('Owner confirmed; waiting for recipient')).toBeInTheDocument()
+  })
+
+  it('sends an exchange request with one owned available item', async () => {
+    vi.mocked(api.refreshBrowserSession).mockResolvedValue({ accessToken: 'restored', accessTokenExpiresAt: expiresLater() })
+    vi.mocked(itemsApi.getListing).mockResolvedValue({ ...listing, ownerId: 'neighbor', listingType: 'Exchange' })
+    vi.mocked(exchangesApi.getMyExchangeOffers).mockResolvedValue([{ ...listing, id: 'item-2', title: 'Garden rake', listingType: 'Exchange' }])
+    const user = open('/listings/item-1')
+    await user.selectOptions(await screen.findByLabelText('Your item to offer'), 'item-2')
+    await user.click(screen.getByRole('button', { name: 'Send exchange request' }))
+    expect(exchangesApi.createExchangeRequest).toHaveBeenCalledWith('restored', 'item-1', 'item-2')
+    expect(await screen.findByText('Exchange request sent. The owner can now review your offer.')).toBeInTheDocument()
+  })
+
+  it('lets both exchange participants confirm in their own request view', async () => {
+    vi.mocked(api.refreshBrowserSession).mockResolvedValue({ accessToken: 'restored', accessTokenExpiresAt: expiresLater() })
+    let confirmed = false
+    vi.mocked(exchangesApi.getExchangeRequests).mockImplementation(async (_token, direction) => {
+      const items = direction === 'outgoing' ? [{ ...exchangeRequest, status: 'Approved' as const,
+        requesterConfirmed: confirmed }] : []
+      return { items, page: 1, pageSize: 20, totalCount: items.length }
+    })
+    vi.mocked(exchangesApi.changeExchangeRequest).mockImplementation(async () => {
+      confirmed = true
+      return { ...exchangeRequest, status: 'Approved', requesterConfirmed: true }
+    })
+    const user = open('/exchanges')
+    await user.click(await screen.findByRole('button', { name: 'Confirm swap' }))
+    expect(exchangesApi.changeExchangeRequest).toHaveBeenCalledWith('restored', 'exchange-1', 'confirm')
+    expect(await screen.findByText('You confirmed; waiting for the other member')).toBeInTheDocument()
   })
 })

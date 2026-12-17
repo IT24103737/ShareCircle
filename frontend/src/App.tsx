@@ -9,6 +9,7 @@ import { DiscoveryPage, ListingDetailPage, ListingEditorPage, MyListingsPage, Wi
 import { EditPublicProfilePage, PublicProfilePage } from './profiles/ProfilePages'
 import { BorrowingPage } from './borrowing/BorrowingPage'
 import { DonationsPage } from './donations/DonationsPage'
+import { ExchangesPage } from './exchanges/ExchangesPage'
 
 export default function App() {
   return (
@@ -33,6 +34,7 @@ export default function App() {
           <Route path="/profile/edit" element={<EditPublicProfilePage />} />
           <Route path="/borrowing" element={<BorrowingPage />} />
           <Route path="/donations" element={<DonationsPage />} />
+          <Route path="/exchanges" element={<ExchangesPage />} />
           <Route path="/listings/:id/edit" element={<ListingEditorPage mode="edit" />} />
           <Route element={<AccountLayout />}>
             <Route path="/dashboard" element={<DashboardPage />} />

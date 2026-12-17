@@ -61,9 +61,9 @@ export async function getListing(id: string) {
   return (await api.get<Listing>(`/listings/${encodeURIComponent(id)}`)).data
 }
 
-export async function getMyListings(token: string, page: number) {
+export async function getMyListings(token: string, page: number, pageSize = 20) {
   return (await api.get<ListingPage>('/listings/mine', {
-    headers: bearer(token), params: { page },
+    headers: bearer(token), params: { page, pageSize },
   })).data
 }
 
