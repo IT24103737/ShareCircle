@@ -74,7 +74,7 @@ Optional features must not delay the core application.
 - [x] Implement notifications
 - [x] Implement reviews
 - [x] Implement wishlist
-- [ ] Implement user dashboard
+- [x] Implement user dashboard
 - [ ] Implement administration dashboard
 - [ ] Implement platform statistics
 

@@ -761,6 +761,26 @@ public sealed class ItemCatalogApiTests : IClassFixture<DatabaseFixture>, IAsync
     }
 
     [Fact]
+    public async Task Dashboard_OnlyShowsTheSignedInMembersActivity()
+    {
+        var (_, ownerClient) = await SignInAsync();
+        var (_, recipientClient) = await SignInAsync();
+        using var owner = ownerClient;
+        using var recipient = recipientClient;
+        var listing = await CreateListingAsync(owner, Request(await CategoryAsync(), type: ListingType.Donate));
+        await CreateDonationAsync(recipient, listing.Id);
+        using var anonymous = await _guest.GetAsync("/api/dashboard");
+        Assert.Equal(HttpStatusCode.Unauthorized, anonymous.StatusCode);
+        var ownerSummary = await owner.GetFromJsonAsync<MemberDashboardResponse>("/api/dashboard");
+        var recipientSummary = await recipient.GetFromJsonAsync<MemberDashboardResponse>("/api/dashboard");
+        Assert.Equal(1, ownerSummary!.ActiveListings);
+        Assert.Equal(1, ownerSummary.IncomingDonations);
+        Assert.Equal(0, recipientSummary!.ActiveListings);
+        Assert.Equal(0, recipientSummary.IncomingDonations);
+        Assert.Equal(1, recipientSummary.OutgoingRequests);
+    }
+
+    [Fact]
     public async Task Donations_CancelApprovedRequestReopensListingForAnotherRecipient()
     {
         var (_, ownerClient) = await SignInAsync();

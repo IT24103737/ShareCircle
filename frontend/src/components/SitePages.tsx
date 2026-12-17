@@ -5,6 +5,9 @@ import { readAuthError } from '../auth/api'
 import { returnPath } from '../auth/navigation'
 import { useAuth } from '../auth/session'
 import { Brand, FormMessages } from './AuthLayout'
+import { getMemberDashboard } from '../dashboard/api'
+import type { MemberDashboard } from '../dashboard/api'
+import '../dashboard/dashboard.css'
 
 export function HomePage() {
   const { status } = useAuth()
@@ -109,7 +112,17 @@ function AccountLayout() {
 export { AccountLayout }
 
 export function DashboardPage() {
-  const { profile } = useAuth()
+  const { profile, accessToken } = useAuth()
+  const [summary, setSummary] = useState<MemberDashboard | null>(null)
+  const [summaryError, setSummaryError] = useState(false)
+  useEffect(() => {
+    let active = true
+    if (accessToken) void getMemberDashboard(accessToken).then(
+      result => { if (active) { setSummary(result); setSummaryError(false) } },
+      () => { if (active) setSummaryError(true) },
+    )
+    return () => { active = false }
+  }, [accessToken])
   if (!profile) return null
 
   return <>
@@ -123,7 +136,22 @@ export function DashboardPage() {
       </dl>
       {profile.roles.includes('Admin') && <Link className="text-link" to="/admin">Administration <ArrowRight size={15} aria-hidden="true" /></Link>}
     </section>
-    <div className="dashboard-listings"><Link className="button button-primary" to="/listings/new">List an item <ArrowRight size={17} aria-hidden="true" /></Link><Link className="text-link" to="/listings/mine">Manage my listings</Link><Link className="text-link" to="/borrowing">Borrowing requests</Link><Link className="text-link" to="/wishlist">My wishlist</Link><Link className="text-link" to="/profile/edit">Edit public profile</Link><Link className="text-link" to="/listings">Browse community items</Link></div>
+    <section className="dashboard-summary" aria-labelledby="activity-heading">
+      <h2 id="activity-heading">Your activity</h2>
+      {!summary && !summaryError && <p role="status">Loading your activity…</p>}
+      {summaryError && <p role="status">Activity is unavailable right now. Your account links still work.</p>}
+      {summary && <div className="dashboard-grid">
+        <Link className="dashboard-tile" to="/listings/mine"><strong>{summary.activeListings}</strong>{' '}<span>Active listings</span></Link>
+        <Link className="dashboard-tile" to="/listings/mine"><strong>{summary.archivedListings}</strong>{' '}<span>Archived listings</span></Link>
+        <Link className="dashboard-tile" to="/borrowing"><strong>{summary.incomingBorrowing}</strong>{' '}<span>Borrowing requests to review</span></Link>
+        <Link className="dashboard-tile" to="/donations"><strong>{summary.incomingDonations}</strong>{' '}<span>Donation requests to review</span></Link>
+        <Link className="dashboard-tile" to="/exchanges"><strong>{summary.incomingExchanges}</strong>{' '}<span>Exchange requests to review</span></Link>
+        <div className="dashboard-tile"><strong>{summary.outgoingRequests}</strong>{' '}<span>Open requests you sent</span></div>
+        <Link className="dashboard-tile" to="/messages"><strong>{summary.unreadMessages}</strong>{' '}<span>Unread messages</span></Link>
+        <Link className="dashboard-tile" to={`/members/${profile.userId}`}><strong>{summary.completedHandovers}</strong>{' '}<span>Completed handovers</span></Link>
+      </div>}
+    </section>
+    <div className="dashboard-listings"><Link className="button button-primary" to="/listings/new">List an item <ArrowRight size={17} aria-hidden="true" /></Link><Link className="text-link" to="/listings/mine">Manage my listings</Link><Link className="text-link" to="/borrowing">Borrowing requests</Link><Link className="text-link" to="/donations">Donation requests</Link><Link className="text-link" to="/exchanges">Exchange requests</Link><Link className="text-link" to="/messages">Messages</Link><Link className="text-link" to="/wishlist">My wishlist</Link><Link className="text-link" to="/profile/edit">Edit public profile</Link><Link className="text-link" to="/listings">Browse community items</Link></div>
   </>
 }
 

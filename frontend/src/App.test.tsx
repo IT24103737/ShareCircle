@@ -13,6 +13,7 @@ import * as donationsApi from './donations/api'
 import * as exchangesApi from './exchanges/api'
 import * as notificationsApi from './notifications/api'
 import * as messagesApi from './messages/api'
+import * as dashboardApi from './dashboard/api'
 
 vi.mock('./auth/api', async (importOriginal) => ({
   ...await importOriginal<typeof api>(),
@@ -48,6 +49,7 @@ vi.mock('./items/api', () => ({
 }))
 
 vi.mock('./items/photo', () => ({ prepareListingPhoto: vi.fn() }))
+vi.mock('./dashboard/api', () => ({ getMemberDashboard: vi.fn() }))
 
 vi.mock('./profiles/api', () => ({
   getPublicProfile: vi.fn(),
@@ -167,6 +169,9 @@ beforeEach(() => {
   vi.mocked(itemsApi.isWishlisted).mockResolvedValue(false)
   vi.mocked(photo.prepareListingPhoto).mockResolvedValue(new Blob(['png'], { type: 'image/png' }))
   vi.mocked(profilesApi.getPublicProfile).mockResolvedValue(publicProfile)
+  vi.mocked(dashboardApi.getMemberDashboard).mockResolvedValue({ activeListings: 2, archivedListings: 1,
+    incomingBorrowing: 3, incomingDonations: 0, incomingExchanges: 1, outgoingRequests: 2,
+    completedHandovers: 4, unreadMessages: 1 })
   vi.mocked(profilesApi.getMemberReviews).mockResolvedValue({ items: [], page: 1, pageSize: 20, totalCount: 0, averageRating: null })
   vi.mocked(profilesApi.getReviewOpportunities).mockResolvedValue([])
   vi.mocked(profilesApi.getMyPublicProfile).mockResolvedValue({ ...publicProfile, userId: 'member', displayName: 'ShareCircle member', bio: null, city: null })
@@ -227,6 +232,15 @@ describe('ShareCircle browser authentication', () => {
     expect(api.fetchProfile).toHaveBeenCalledWith('restored')
     expect(api.endBrowserSession).toHaveBeenCalledOnce()
     expect(screen.queryByText(email)).not.toBeInTheDocument()
+  })
+
+  it('shows the signed-in member activity summary', async () => {
+    vi.mocked(api.refreshBrowserSession).mockResolvedValue({ accessToken: 'restored', accessTokenExpiresAt: expiresLater() })
+    open('/dashboard')
+    expect(await screen.findByText('Active listings')).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: '2 Active listings' })).toHaveAttribute('href', '/listings/mine')
+    expect(screen.getByRole('link', { name: '1 Unread messages' })).toHaveAttribute('href', '/messages')
+    expect(dashboardApi.getMemberDashboard).toHaveBeenCalledWith('restored')
   })
 
   it('registers, verifies email then phone, and returns to login', async () => {
