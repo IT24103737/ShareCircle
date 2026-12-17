@@ -10,7 +10,7 @@ public sealed class MemberNotificationConfiguration : IEntityTypeConfiguration<M
     public void Configure(EntityTypeBuilder<MemberNotification> builder)
     {
         builder.ToTable("MemberNotifications", table => table.HasCheckConstraint(
-            "CK_MemberNotifications_Category", "\"Category\" IN ('Borrowing', 'Donations', 'Exchanges')"));
+            "CK_MemberNotifications_Category", "\"Category\" IN ('Borrowing', 'Donations', 'Exchanges', 'Messages')"));
         builder.HasKey(item => item.Id);
         builder.Property(item => item.Category).HasConversion<string>().HasMaxLength(16);
         builder.Property(item => item.Message).HasMaxLength(500).IsRequired();

@@ -12,6 +12,7 @@ import * as borrowingApi from './borrowing/api'
 import * as donationsApi from './donations/api'
 import * as exchangesApi from './exchanges/api'
 import * as notificationsApi from './notifications/api'
+import * as messagesApi from './messages/api'
 
 vi.mock('./auth/api', async (importOriginal) => ({
   ...await importOriginal<typeof api>(),
@@ -79,6 +80,13 @@ vi.mock('./notifications/api', () => ({
   markCategoryRead: vi.fn(),
 }))
 
+vi.mock('./messages/api', () => ({
+  startMessageThread: vi.fn(),
+  getMessageThreads: vi.fn(),
+  getMessageThread: vi.fn(),
+  sendDirectMessage: vi.fn(),
+}))
+
 const email = 'member@example.test'
 const password = 'Example@123'
 const profile = { userId: 'member', email, firstName: 'Sam', lastName: 'N', roles: ['User'] }
@@ -110,6 +118,11 @@ const exchangeRequest: exchangesApi.ExchangeRequest = {
   requestedOwnerId: 'neighbor', offeredListingId: 'item-2', offeredListingTitle: 'Garden rake',
   requesterId: 'member', status: 'Pending', requesterConfirmed: false, ownerConfirmed: false,
   createdAt: expiresLater(), updatedAt: expiresLater(),
+}
+const messageThread: messagesApi.MessageThreadSummary = {
+  id: 'thread-1', listingId: 'item-1', listingTitle: 'Cordless drill',
+  otherMemberId: 'neighbor', otherMemberName: 'Community Maker',
+  updatedAt: expiresLater(), lastMessagePreview: null,
 }
 
 function expiresLater() {
@@ -161,10 +174,15 @@ beforeEach(() => {
   vi.mocked(exchangesApi.getExchangeRequests).mockResolvedValue({ items: [], page: 1, pageSize: 20, totalCount: 0 })
   vi.mocked(exchangesApi.createExchangeRequest).mockResolvedValue(exchangeRequest)
   vi.mocked(notificationsApi.getNotifications).mockResolvedValue({
-    borrowingUnread: 0, donationsUnread: 0, exchangesUnread: 0, items: [],
+    borrowingUnread: 0, donationsUnread: 0, exchangesUnread: 0, messagesUnread: 0, items: [],
   })
   vi.mocked(notificationsApi.markNotificationsSeen).mockResolvedValue(undefined)
   vi.mocked(notificationsApi.markCategoryRead).mockResolvedValue(undefined)
+  vi.mocked(messagesApi.startMessageThread).mockResolvedValue(messageThread)
+  vi.mocked(messagesApi.getMessageThreads).mockResolvedValue({ items: [], page: 1, pageSize: 20, totalCount: 0 })
+  vi.mocked(messagesApi.getMessageThread).mockResolvedValue({
+    thread: messageThread, items: [], page: 1, pageSize: 50, totalCount: 0,
+  })
 })
 
 describe('ShareCircle browser authentication', () => {
@@ -530,7 +548,7 @@ describe('item discovery and listing management', () => {
   it('shows a request dot and a bottom-right activity message without a refresh', async () => {
     vi.mocked(api.refreshBrowserSession).mockResolvedValue({ accessToken: 'restored', accessTokenExpiresAt: expiresLater() })
     vi.mocked(notificationsApi.getNotifications).mockResolvedValue({
-      borrowingUnread: 1, donationsUnread: 0, exchangesUnread: 0,
+      borrowingUnread: 1, donationsUnread: 0, exchangesUnread: 0, messagesUnread: 0,
       items: [{ id: 'notice-1', category: 'Borrowing', message: 'A member requested to borrow your drill.',
         targetPath: '/borrowing', createdAt: expiresLater(), seen: false }],
     })
@@ -540,5 +558,31 @@ describe('item discovery and listing management', () => {
     await user.click(screen.getByRole('button', { name: 'View request' }))
     expect(screen.getByTestId('route')).toHaveTextContent('/borrowing')
     await waitFor(() => expect(notificationsApi.markCategoryRead).toHaveBeenCalledWith('restored', 'Borrowing'))
+  })
+
+  it('opens a private conversation from a neighbor listing', async () => {
+    vi.mocked(api.refreshBrowserSession).mockResolvedValue({ accessToken: 'restored', accessTokenExpiresAt: expiresLater() })
+    vi.mocked(itemsApi.getListing).mockResolvedValue({ ...listing, ownerId: 'neighbor' })
+    const user = open('/listings/item-1')
+    await user.click(await screen.findByRole('button', { name: 'Message owner' }))
+    expect(messagesApi.startMessageThread).toHaveBeenCalledWith('restored', 'item-1')
+    expect(await screen.findByRole('heading', { name: 'Messages' })).toBeInTheDocument()
+    expect(screen.getByTestId('route')).toHaveTextContent('/messages/thread-1')
+  })
+
+  it('sends a private message and refreshes the conversation', async () => {
+    vi.mocked(api.refreshBrowserSession).mockResolvedValue({ accessToken: 'restored', accessTokenExpiresAt: expiresLater() })
+    vi.mocked(messagesApi.sendDirectMessage).mockResolvedValue({
+      id: 'message-1', senderId: 'member', body: 'Is it available?', createdAt: expiresLater(),
+    })
+    vi.mocked(messagesApi.getMessageThread)
+      .mockResolvedValueOnce({ thread: messageThread, items: [], page: 1, pageSize: 50, totalCount: 0 })
+      .mockResolvedValueOnce({ thread: messageThread, items: [{ id: 'message-1', senderId: 'member',
+        body: 'Is it available?', createdAt: expiresLater() }], page: 1, pageSize: 50, totalCount: 1 })
+    const user = open('/messages/thread-1')
+    await user.type(await screen.findByLabelText('Your message'), 'Is it available?')
+    await user.click(screen.getByRole('button', { name: 'Send message' }))
+    expect(messagesApi.sendDirectMessage).toHaveBeenCalledWith('restored', 'thread-1', 'Is it available?')
+    expect(await screen.findByText('Is it available?')).toBeInTheDocument()
   })
 })

@@ -49,6 +49,7 @@
 .listing-form-row { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
 .listing-editor small { color: var(--muted); font-size: 12px; line-height: 1.5; }
 .listing-restoration-note { color: var(--muted); font-size: 13px; margin: 12px 0; }
+.message-owner-button { margin-left: 12px; }
 .listing-editor > .button { justify-self: start; }
 .listing-photo-hint { color: var(--muted); margin-top: 14px; }
 .listing-photo-editor { max-width: 780px; margin-top: 25px; padding: 27px; background: var(--surface); border: 1px solid var(--line); border-radius: 16px; }

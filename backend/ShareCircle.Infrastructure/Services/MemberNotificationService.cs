@@ -21,7 +21,8 @@ internal sealed class MemberNotificationService(ApplicationDbContext context) : 
             .ToListAsync(cancellationToken);
         int Count(NotificationCategory category) => counts.SingleOrDefault(group => group.Category == category)?.Count ?? 0;
         return new NotificationSnapshot(Count(NotificationCategory.Borrowing),
-            Count(NotificationCategory.Donations), Count(NotificationCategory.Exchanges), items);
+            Count(NotificationCategory.Donations), Count(NotificationCategory.Exchanges),
+            Count(NotificationCategory.Messages), items);
     }
 
     public async Task MarkSeenAsync(Guid recipientId, IReadOnlyList<Guid> ids, CancellationToken cancellationToken)

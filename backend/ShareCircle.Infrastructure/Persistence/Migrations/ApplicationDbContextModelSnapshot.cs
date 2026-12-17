@@ -273,6 +273,35 @@ namespace ShareCircle.Infrastructure.Persistence.Migrations
                         });
                 });
 
+            modelBuilder.Entity("ShareCircle.Domain.Entities.DirectMessage", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Body")
+                        .IsRequired()
+                        .HasMaxLength(1000)
+                        .HasColumnType("character varying(1000)");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid>("SenderId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("ThreadId")
+                        .HasColumnType("uuid");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("SenderId", "CreatedAt");
+
+                    b.HasIndex("ThreadId", "CreatedAt", "Id");
+
+                    b.ToTable("DirectMessages", (string)null);
+                });
+
             modelBuilder.Entity("ShareCircle.Domain.Entities.DonationRequest", b =>
                 {
                     b.Property<Guid>("Id")
@@ -610,7 +639,49 @@ namespace ShareCircle.Infrastructure.Persistence.Migrations
 
                     b.ToTable("MemberNotifications", null, t =>
                         {
-                            t.HasCheckConstraint("CK_MemberNotifications_Category", "\"Category\" IN ('Borrowing', 'Donations', 'Exchanges')");
+                            t.HasCheckConstraint("CK_MemberNotifications_Category", "\"Category\" IN ('Borrowing', 'Donations', 'Exchanges', 'Messages')");
+                        });
+                });
+
+            modelBuilder.Entity("ShareCircle.Domain.Entities.MessageThread", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid>("ListingId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("OwnerId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("ParticipantId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<uint>("Version")
+                        .IsConcurrencyToken()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("xid")
+                        .HasColumnName("xmin");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ListingId", "ParticipantId")
+                        .IsUnique();
+
+                    b.HasIndex("OwnerId", "UpdatedAt");
+
+                    b.HasIndex("ParticipantId", "UpdatedAt");
+
+                    b.ToTable("MessageThreads", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_MessageThreads_Participants", "\"OwnerId\" <> \"ParticipantId\"");
                         });
                 });
 
@@ -972,6 +1043,23 @@ namespace ShareCircle.Infrastructure.Persistence.Migrations
                     b.Navigation("Request");
                 });
 
+            modelBuilder.Entity("ShareCircle.Domain.Entities.DirectMessage", b =>
+                {
+                    b.HasOne("ShareCircle.Infrastructure.Identity.ApplicationUser", null)
+                        .WithMany()
+                        .HasForeignKey("SenderId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("ShareCircle.Domain.Entities.MessageThread", "Thread")
+                        .WithMany()
+                        .HasForeignKey("ThreadId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Thread");
+                });
+
             modelBuilder.Entity("ShareCircle.Domain.Entities.DonationRequest", b =>
                 {
                     b.HasOne("ShareCircle.Domain.Entities.ItemListing", "Listing")
@@ -1053,6 +1141,29 @@ namespace ShareCircle.Infrastructure.Persistence.Migrations
                         .HasForeignKey("RecipientId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
+                });
+
+            modelBuilder.Entity("ShareCircle.Domain.Entities.MessageThread", b =>
+                {
+                    b.HasOne("ShareCircle.Domain.Entities.ItemListing", "Listing")
+                        .WithMany()
+                        .HasForeignKey("ListingId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("ShareCircle.Infrastructure.Identity.ApplicationUser", null)
+                        .WithMany()
+                        .HasForeignKey("OwnerId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("ShareCircle.Infrastructure.Identity.ApplicationUser", null)
+                        .WithMany()
+                        .HasForeignKey("ParticipantId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("Listing");
                 });
 
             modelBuilder.Entity("ShareCircle.Domain.Entities.OnboardingSession", b =>

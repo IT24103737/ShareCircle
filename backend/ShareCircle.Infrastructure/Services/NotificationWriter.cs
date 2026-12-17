@@ -23,7 +23,8 @@ internal static class NotificationWriter
             {
                 NotificationCategory.Borrowing => "/borrowing",
                 NotificationCategory.Donations => "/donations",
-                _ => "/exchanges"
+                NotificationCategory.Exchanges => "/exchanges",
+                _ => "/messages"
             },
             CreatedAt = DateTimeOffset.UtcNow
         });

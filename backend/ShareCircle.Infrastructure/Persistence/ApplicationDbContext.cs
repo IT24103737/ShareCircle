@@ -37,6 +37,8 @@ public class ApplicationDbContext
     public DbSet<DonationRequest> DonationRequests => Set<DonationRequest>();
     public DbSet<ExchangeRequest> ExchangeRequests => Set<ExchangeRequest>();
     public DbSet<MemberNotification> MemberNotifications => Set<MemberNotification>();
+    public DbSet<MessageThread> MessageThreads => Set<MessageThread>();
+    public DbSet<DirectMessage> DirectMessages => Set<DirectMessage>();
 
     public DbSet<BorrowingTransaction> BorrowingTransactions => Set<BorrowingTransaction>();
 

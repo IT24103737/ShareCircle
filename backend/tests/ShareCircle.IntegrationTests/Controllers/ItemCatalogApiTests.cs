@@ -15,6 +15,7 @@ using ShareCircle.Application.DTOs.Borrowing;
 using ShareCircle.Application.DTOs.Donations;
 using ShareCircle.Application.DTOs.Exchanges;
 using ShareCircle.Application.DTOs.Notifications;
+using ShareCircle.Application.DTOs.Messages;
 using ShareCircle.Application.DTOs.Items;
 using ShareCircle.Application.DTOs.Profiles;
 using ShareCircle.Domain.Constants;
@@ -54,6 +55,10 @@ public sealed class ItemCatalogApiTests : IClassFixture<DatabaseFixture>, IAsync
         await using var context = _database.CreateContext();
         if (_userIds.Count > 0)
         {
+            await context.DirectMessages.Where(item => _userIds.Contains(item.SenderId) ||
+                _userIds.Contains(item.Thread.OwnerId) || _userIds.Contains(item.Thread.ParticipantId)).ExecuteDeleteAsync();
+            await context.MessageThreads.Where(item => _userIds.Contains(item.OwnerId) ||
+                _userIds.Contains(item.ParticipantId)).ExecuteDeleteAsync();
             await context.MemberNotifications.Where(item => _userIds.Contains(item.RecipientId) ||
                 _userIds.Contains(item.ActorId)).ExecuteDeleteAsync();
             await context.ExchangeRequests.Where(request => _userIds.Contains(request.RequesterId) ||
@@ -848,6 +853,88 @@ public sealed class ItemCatalogApiTests : IClassFixture<DatabaseFixture>, IAsync
         using var read = await owner.PostAsync("/api/notifications/read/Borrowing", null);
         Assert.Equal(HttpStatusCode.NoContent, read.StatusCode);
         Assert.Equal(0, (await owner.GetFromJsonAsync<NotificationSnapshot>("/api/notifications"))!.BorrowingUnread);
+    }
+
+    [Fact]
+    public async Task Messages_ArePrivateToParticipantsAndContinueAfterListingArchive()
+    {
+        var (_, ownerClient) = await SignInAsync();
+        var (_, visitorClient) = await SignInAsync();
+        var (_, strangerClient) = await SignInAsync();
+        using var owner = ownerClient;
+        using var visitor = visitorClient;
+        using var stranger = strangerClient;
+        var listing = await CreateListingAsync(owner, Request(await CategoryAsync()));
+        using var anonymous = await _guest.GetAsync("/api/messages/threads");
+        Assert.Equal(HttpStatusCode.Unauthorized, anonymous.StatusCode);
+        using var ownThread = await owner.PostAsJsonAsync("/api/messages/threads",
+            new StartMessageThreadRequest(listing.Id));
+        Assert.Equal(HttpStatusCode.BadRequest, ownThread.StatusCode);
+
+        using var created = await visitor.PostAsJsonAsync("/api/messages/threads",
+            new StartMessageThreadRequest(listing.Id));
+        Assert.Equal(HttpStatusCode.OK, created.StatusCode);
+        var thread = await created.Content.ReadFromJsonAsync<MessageThreadSummary>();
+        Assert.NotNull(thread);
+        Assert.Equal(listing.Id, thread.ListingId);
+        using var repeat = await visitor.PostAsJsonAsync("/api/messages/threads",
+            new StartMessageThreadRequest(listing.Id));
+        Assert.Equal(thread.Id, (await repeat.Content.ReadFromJsonAsync<MessageThreadSummary>())!.Id);
+        using var strangerRead = await stranger.GetAsync($"/api/messages/threads/{thread.Id}");
+        using var strangerSend = await stranger.PostAsJsonAsync($"/api/messages/threads/{thread.Id}",
+            new SendDirectMessageRequest("Not a participant"));
+        Assert.Equal(HttpStatusCode.NotFound, strangerRead.StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, strangerSend.StatusCode);
+
+        using var sent = await visitor.PostAsJsonAsync($"/api/messages/threads/{thread.Id}",
+            new SendDirectMessageRequest("  Is this item available?  "));
+        Assert.Equal(HttpStatusCode.Created, sent.StatusCode);
+        Assert.Equal("Is this item available?", (await sent.Content.ReadFromJsonAsync<DirectMessageResponse>())!.Body);
+        var ownerPage = await owner.GetFromJsonAsync<DirectMessagePage>($"/api/messages/threads/{thread.Id}");
+        Assert.Equal("Is this item available?", Assert.Single(ownerPage!.Items).Body);
+        Assert.Equal(1, (await owner.GetFromJsonAsync<NotificationSnapshot>("/api/notifications"))!.MessagesUnread);
+        var ownerThreads = await owner.GetFromJsonAsync<MessageThreadPage>("/api/messages/threads");
+        Assert.Equal(thread.Id, Assert.Single(ownerThreads!.Items).Id);
+        Assert.DoesNotContain('@', ownerThreads.Items[0].OtherMemberName);
+
+        using var archive = await owner.DeleteAsync($"{ListingsPath}/{listing.Id}");
+        Assert.Equal(HttpStatusCode.NoContent, archive.StatusCode);
+        using var reply = await owner.PostAsJsonAsync($"/api/messages/threads/{thread.Id}",
+            new SendDirectMessageRequest("Yes, let's arrange a pickup."));
+        Assert.Equal(HttpStatusCode.Created, reply.StatusCode);
+        Assert.Equal(1, (await visitor.GetFromJsonAsync<NotificationSnapshot>("/api/notifications"))!.MessagesUnread);
+        using var newThreadAfterArchive = await stranger.PostAsJsonAsync("/api/messages/threads",
+            new StartMessageThreadRequest(listing.Id));
+        Assert.Equal(HttpStatusCode.NotFound, newThreadAfterArchive.StatusCode);
+    }
+
+    [Fact]
+    public async Task Messages_RejectEmptyBodiesAndLimitHourlySending()
+    {
+        var (_, ownerClient) = await SignInAsync();
+        var (visitorId, visitorClient) = await SignInAsync();
+        using var owner = ownerClient;
+        using var visitor = visitorClient;
+        var listing = await CreateListingAsync(owner, Request(await CategoryAsync()));
+        using var created = await visitor.PostAsJsonAsync("/api/messages/threads",
+            new StartMessageThreadRequest(listing.Id));
+        var thread = (await created.Content.ReadFromJsonAsync<MessageThreadSummary>())!;
+        using var empty = await visitor.PostAsJsonAsync($"/api/messages/threads/{thread.Id}",
+            new SendDirectMessageRequest("   "));
+        Assert.Equal(HttpStatusCode.BadRequest, empty.StatusCode);
+
+        await using (var context = _database.CreateContext())
+        {
+            var now = DateTimeOffset.UtcNow;
+            context.DirectMessages.AddRange(Enumerable.Range(0, 30).Select(_ => new DirectMessage
+            {
+                ThreadId = thread.Id, SenderId = visitorId, Body = "Previous message", CreatedAt = now
+            }));
+            await context.SaveChangesAsync();
+        }
+        using var limited = await visitor.PostAsJsonAsync($"/api/messages/threads/{thread.Id}",
+            new SendDirectMessageRequest("One more"));
+        Assert.Equal(HttpStatusCode.TooManyRequests, limited.StatusCode);
     }
 
     private HttpClient CreateClient() => _factory.CreateClient(new WebApplicationFactoryClientOptions

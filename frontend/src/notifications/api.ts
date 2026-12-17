@@ -1,6 +1,6 @@
 import axios from 'axios'
 
-export type NotificationCategory = 'Borrowing' | 'Donations' | 'Exchanges'
+export type NotificationCategory = 'Borrowing' | 'Donations' | 'Exchanges' | 'Messages'
 
 export interface MemberNotification {
   id: string
@@ -15,6 +15,7 @@ export interface NotificationSnapshot {
   borrowingUnread: number
   donationsUnread: number
   exchangesUnread: number
+  messagesUnread: number
   items: MemberNotification[]
 }
 

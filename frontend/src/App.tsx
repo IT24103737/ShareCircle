@@ -11,6 +11,7 @@ import { BorrowingPage } from './borrowing/BorrowingPage'
 import { DonationsPage } from './donations/DonationsPage'
 import { ExchangesPage } from './exchanges/ExchangesPage'
 import { NotificationProvider } from './notifications/NotificationProvider'
+import { MessagesPage } from './messages/MessagesPage'
 
 export default function App() {
   return (
@@ -37,6 +38,8 @@ export default function App() {
           <Route path="/borrowing" element={<BorrowingPage />} />
           <Route path="/donations" element={<DonationsPage />} />
           <Route path="/exchanges" element={<ExchangesPage />} />
+          <Route path="/messages" element={<MessagesPage />} />
+          <Route path="/messages/:id" element={<MessagesPage />} />
           <Route path="/listings/:id/edit" element={<ListingEditorPage mode="edit" />} />
           <Route element={<AccountLayout />}>
             <Route path="/dashboard" element={<DashboardPage />} />

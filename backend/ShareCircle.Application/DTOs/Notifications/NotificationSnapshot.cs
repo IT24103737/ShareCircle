@@ -16,6 +16,7 @@ public sealed record NotificationSnapshot(
     int BorrowingUnread,
     int DonationsUnread,
     int ExchangesUnread,
+    int MessagesUnread,
     IReadOnlyList<MemberNotificationResponse> Items);
 
 public sealed record MarkNotificationsSeenRequest(IReadOnlyList<Guid> Ids);

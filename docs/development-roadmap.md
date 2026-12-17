@@ -70,7 +70,7 @@ Optional features must not delay the core application.
 
 ## Day 5 - Community Features
 
-- [ ] Implement messaging
+- [x] Implement messaging
 - [x] Implement notifications
 - [ ] Implement reviews
 - [x] Implement wishlist

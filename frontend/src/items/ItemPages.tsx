@@ -15,6 +15,7 @@ import { createBorrowRequest } from '../borrowing/api'
 import { createDonationRequest } from '../donations/api'
 import { createExchangeRequest, getMyExchangeOffers } from '../exchanges/api'
 import { useNotifications } from '../notifications/session'
+import { startMessageThread } from '../messages/api'
 import './items.css'
 
 const listingTypes: ListingType[] = ['Borrow', 'Donate', 'Exchange']
@@ -26,12 +27,12 @@ function label(value: string) {
 
 function ItemHeader() {
   const { status } = useAuth()
-  const { borrowingUnread, donationsUnread, exchangesUnread } = useNotifications()
+  const { borrowingUnread, donationsUnread, exchangesUnread, messagesUnread } = useNotifications()
   return <header className="site-header">
     <Brand />
     <nav className="header-actions" aria-label="Main navigation">
       <Link className="header-link" to="/listings">Browse</Link>
-      {status === 'authenticated' ? <><Link className="header-link" to="/listings/mine">My listings</Link><Link className="header-link notification-link" to="/borrowing">Requests{borrowingUnread > 0 && <span className="notification-dot" aria-label={`${borrowingUnread} unread borrowing updates`} />}</Link><Link className="header-link notification-link" to="/donations">Donations{donationsUnread > 0 && <span className="notification-dot" aria-label={`${donationsUnread} unread donation updates`} />}</Link><Link className="header-link notification-link" to="/exchanges">Exchanges{exchangesUnread > 0 && <span className="notification-dot" aria-label={`${exchangesUnread} unread exchange updates`} />}</Link><Link className="header-link" to="/wishlist">Wishlist</Link></> : <Link className="header-link" to="/login">Log in</Link>}
+      {status === 'authenticated' ? <><Link className="header-link" to="/listings/mine">My listings</Link><Link className="header-link notification-link" to="/borrowing">Requests{borrowingUnread > 0 && <span className="notification-dot" aria-label={`${borrowingUnread} unread borrowing updates`} />}</Link><Link className="header-link notification-link" to="/donations">Donations{donationsUnread > 0 && <span className="notification-dot" aria-label={`${donationsUnread} unread donation updates`} />}</Link><Link className="header-link notification-link" to="/exchanges">Exchanges{exchangesUnread > 0 && <span className="notification-dot" aria-label={`${exchangesUnread} unread exchange updates`} />}</Link><Link className="header-link notification-link" to="/messages">Messages{messagesUnread > 0 && <span className="notification-dot" aria-label={`${messagesUnread} unread messages`} />}</Link><Link className="header-link" to="/wishlist">Wishlist</Link></> : <Link className="header-link" to="/login">Log in</Link>}
     </nav>
   </header>
 }
@@ -131,11 +132,13 @@ export function DiscoveryPage() {
 
 export function ListingDetailPage() {
   const { id } = useParams()
+  const navigate = useNavigate()
   const { accessToken, profile, status } = useAuth()
   const [listing, setListing] = useState<Listing | null>(null)
   const [error, setError] = useState('')
   const [saved, setSaved] = useState<boolean | null>(null)
   const [saving, setSaving] = useState(false)
+  const [messageBusy, setMessageBusy] = useState(false)
   const [requestBusy, setRequestBusy] = useState(false)
   const [requestNotice, setRequestNotice] = useState('')
   const [exchangeOffers, setExchangeOffers] = useState<Listing[]>([])
@@ -237,6 +240,20 @@ export function ListingDetailPage() {
     }
   }
 
+  async function messageOwner() {
+    if (!accessToken || !listing) return
+    setMessageBusy(true)
+    setError('')
+    try {
+      const thread = await startMessageThread(accessToken, listing.id)
+      navigate(`/messages/${thread.id}`)
+    } catch (cause) {
+      setError(readAuthError(cause, 'Could not open a conversation with the owner.').messages.join(' '))
+    } finally {
+      setMessageBusy(false)
+    }
+  }
+
   return <ItemShell>
     <Link className="text-link" to="/listings"><ArrowLeft size={16} aria-hidden="true" /> Back to listings</Link>
     {error && <FormMessages errors={[error]} />}
@@ -246,6 +263,7 @@ export function ListingDetailPage() {
       <div className="listing-detail-mark" aria-hidden="true">{listing.hasPhoto ? <img src={listingPhotoUrl(listing)} alt="" /> : <PackageOpen size={60} />}</div>
       <div><div className="listing-meta"><span className="listing-pill">{listing.listingType}</span><span>{listing.categoryName}</span></div><h1>{listing.title}</h1><p className="listing-lead">{listing.description}</p><dl className="listing-facts"><div><dt>Condition</dt><dd>{label(listing.condition)}</dd></div><div><dt>Availability</dt><dd>{listing.status}</dd></div><div><dt>City</dt><dd>{listing.city}</dd></div><div><dt>Member</dt><dd><Link className="text-link" to={`/members/${listing.ownerId}`}>View public profile</Link></dd></div></dl>
         {profile?.userId === listing.ownerId ? <Link className="button button-primary" to={`/listings/${listing.id}/edit`}>Edit your listing</Link> : status === 'authenticated' ? <button className="button button-outline" type="button" onClick={() => { void toggleWishlist() }} disabled={saving || saved === null}><Heart size={17} fill={saved ? 'currentColor' : 'none'} aria-hidden="true" /> {saved ? 'Remove from wishlist' : 'Save to wishlist'}</button> : <Link className="button button-outline" to="/login" state={{ from: `/listings/${listing.id}` }}>Log in to {listing.listingType === 'Borrow' ? 'borrow or save' : listing.listingType === 'Donate' ? 'request or save' : 'exchange or save'}</Link>}
+        {status === 'authenticated' && profile?.userId !== listing.ownerId && <button className="button button-outline message-owner-button" type="button" disabled={messageBusy} onClick={() => { void messageOwner() }}>{messageBusy ? 'Opening…' : 'Message owner'}</button>}
         {status === 'authenticated' && profile?.userId !== listing.ownerId && listing.listingType === 'Borrow' && listing.status === 'Available' && <form className="borrow-form" onSubmit={requestBorrow}>
           <h2>Request to borrow</h2><p>Choose a pickup date and a return date. The owner will review your request.</p>
           <div className="listing-form-row"><div className="field"><label htmlFor="borrow-start">Pickup date</label><input id="borrow-start" name="startDate" type="date" min={new Date().toISOString().slice(0, 10)} required /></div><div className="field"><label htmlFor="borrow-end">Return date</label><input id="borrow-end" name="endDate" type="date" min={new Date().toISOString().slice(0, 10)} required /></div></div>

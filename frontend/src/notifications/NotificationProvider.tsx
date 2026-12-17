@@ -7,12 +7,13 @@ import type { MemberNotification, NotificationCategory, NotificationSnapshot } f
 import { NotificationContext } from './session'
 import './notifications.css'
 
-const empty: NotificationSnapshot = { borrowingUnread: 0, donationsUnread: 0, exchangesUnread: 0, items: [] }
+const empty: NotificationSnapshot = { borrowingUnread: 0, donationsUnread: 0, exchangesUnread: 0, messagesUnread: 0, items: [] }
 
 function categoryForPath(path: string): NotificationCategory | null {
   if (path === '/borrowing') return 'Borrowing'
   if (path === '/donations') return 'Donations'
   if (path === '/exchanges') return 'Exchanges'
+  if (path === '/messages' || path.startsWith('/messages/')) return 'Messages'
   return null
 }
 
@@ -85,13 +86,14 @@ export function NotificationProvider({ children }: { children: ReactNode }) {
     borrowingUnread: snapshot.borrowingUnread,
     donationsUnread: snapshot.donationsUnread,
     exchangesUnread: snapshot.exchangesUnread,
+    messagesUnread: snapshot.messagesUnread,
     revision,
   }}>
     {children}
     {accessToken && toast && <aside className="notification-toast" role="status" aria-live="polite">
       <div><strong>New activity</strong><p>{toast.message}</p></div>
       <div className="notification-toast-actions">
-        <button className="text-link" type="button" onClick={openToast}>View request</button>
+        <button className="text-link" type="button" onClick={openToast}>{toast.category === 'Messages' ? 'View messages' : 'View request'}</button>
         <button className="text-link" type="button" onClick={() => setToastState(null)}>Dismiss</button>
       </div>
     </aside>}
