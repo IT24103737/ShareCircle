@@ -49,6 +49,7 @@ public static class DependencyInjection
         services.AddScoped<IMessageService, MessageService>();
         services.AddScoped<IReviewService, ReviewService>();
         services.AddScoped<IMemberDashboardService, MemberDashboardService>();
+        services.AddScoped<IAdminDashboardService, AdminDashboardService>();
 
         // Register Data Protection services
         services.AddDataProtection();

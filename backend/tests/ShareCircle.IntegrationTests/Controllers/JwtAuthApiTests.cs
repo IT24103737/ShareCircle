@@ -239,6 +239,8 @@ public class JwtAuthApiTests : IClassFixture<DatabaseFixture>, IAsyncLifetime
         await SignInAsync(user);
         using var initial = await _client.GetAsync(AdminPath);
         Assert.Equal(initialStatus, initial.StatusCode);
+        using var initialDashboard = await _client.GetAsync("/api/dashboard/admin");
+        Assert.Equal(initialStatus, initialDashboard.StatusCode);
 
         using var scope = _factory.Services.CreateScope();
         var manager = scope.ServiceProvider.GetRequiredService<UserManager<ApplicationUser>>();
@@ -251,6 +253,13 @@ public class JwtAuthApiTests : IClassFixture<DatabaseFixture>, IAsyncLifetime
 
         using var changed = await _client.GetAsync(AdminPath);
         Assert.Equal(changedStatus, changed.StatusCode);
+        using var changedDashboard = await _client.GetAsync("/api/dashboard/admin");
+        Assert.Equal(changedStatus, changedDashboard.StatusCode);
+        var allowed = isAdmin ? initialDashboard : changedDashboard;
+        Assert.True(allowed.Headers.CacheControl?.NoStore);
+        var statistics = await allowed.Content.ReadFromJsonAsync<JsonElement>();
+        Assert.True(statistics.GetProperty("registeredAccounts").GetInt32() >= 1);
+        Assert.True(statistics.GetProperty("verifiedActiveAccounts").GetInt32() >= 1);
     }
 
     [Theory]

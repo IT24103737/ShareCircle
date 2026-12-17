@@ -49,7 +49,7 @@ vi.mock('./items/api', () => ({
 }))
 
 vi.mock('./items/photo', () => ({ prepareListingPhoto: vi.fn() }))
-vi.mock('./dashboard/api', () => ({ getMemberDashboard: vi.fn() }))
+vi.mock('./dashboard/api', () => ({ getMemberDashboard: vi.fn(), getAdminDashboard: vi.fn() }))
 
 vi.mock('./profiles/api', () => ({
   getPublicProfile: vi.fn(),
@@ -307,13 +307,18 @@ describe('ShareCircle browser authentication', () => {
     expect(screen.getByTestId('route')).toHaveTextContent('/login')
   })
 
-  it('gates admin routes by role and asks the API to confirm administrator access', async () => {
+  it('loads platform statistics for an administrator', async () => {
     vi.mocked(api.refreshBrowserSession).mockResolvedValue({ accessToken: 'restored', accessTokenExpiresAt: expiresLater() })
     vi.mocked(api.fetchProfile).mockResolvedValue({ ...profile, roles: ['Admin'] })
+    vi.mocked(dashboardApi.getAdminDashboard).mockResolvedValue({
+      registeredAccounts: 32, verifiedActiveAccounts: 24, availableListings: 16,
+      archivedListings: 4, completedLoans: 3, completedDonations: 6, completedExchanges: 2, publishedReviews: 11,
+    })
     open('/admin')
 
-    await waitFor(() => expect(api.verifyAdminAccess).toHaveBeenCalledWith('restored'))
-    expect(await screen.findByText('Administrator access confirmed.')).toBeInTheDocument()
+    expect(await screen.findByText('Registered accounts')).toBeInTheDocument()
+    expect(screen.getByText('32')).toBeInTheDocument()
+    expect(dashboardApi.getAdminDashboard).toHaveBeenCalledWith('restored')
   })
 
   it('does not load admin data for a regular user', async () => {
@@ -321,7 +326,7 @@ describe('ShareCircle browser authentication', () => {
     open('/admin')
 
     expect(await screen.findByRole('heading', { name: 'Administrator access required' })).toBeInTheDocument()
-    expect(api.verifyAdminAccess).not.toHaveBeenCalled()
+    expect(dashboardApi.getAdminDashboard).not.toHaveBeenCalled()
   })
 })
 

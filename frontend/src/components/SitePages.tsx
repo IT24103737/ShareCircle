@@ -1,12 +1,12 @@
-import { ArrowRight, LogOut, ShieldCheck, UserRound } from 'lucide-react'
+import { ArrowRight, LogOut, UserRound } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { Link, Navigate, Outlet, useLocation } from 'react-router-dom'
 import { readAuthError } from '../auth/api'
 import { returnPath } from '../auth/navigation'
 import { useAuth } from '../auth/session'
 import { Brand, FormMessages } from './AuthLayout'
-import { getMemberDashboard } from '../dashboard/api'
-import type { MemberDashboard } from '../dashboard/api'
+import { getAdminDashboard, getMemberDashboard } from '../dashboard/api'
+import type { AdminDashboard, MemberDashboard } from '../dashboard/api'
 import '../dashboard/dashboard.css'
 
 export function HomePage() {
@@ -167,24 +167,41 @@ export function AdminRoute() {
 }
 
 function AdminPage() {
-  const { checkAdmin } = useAuth()
-  const [result, setResult] = useState<'loading' | 'allowed' | 'denied'>('loading')
+  const { accessToken } = useAuth()
+  const [snapshot, setSnapshot] = useState<{ token: string; data?: AdminDashboard } | null>(null)
+  const current = snapshot?.token === accessToken ? snapshot : null
 
   useEffect(() => {
     let active = true
-    void checkAdmin().then(
-      () => { if (active) setResult('allowed') },
-      () => { if (active) setResult('denied') },
+    if (accessToken) void getAdminDashboard(accessToken).then(
+      data => { if (active) setSnapshot({ token: accessToken, data }) },
+      () => { if (active) setSnapshot({ token: accessToken }) },
     )
     return () => { active = false }
-  }, [checkAdmin])
+  }, [accessToken])
+
+  const data = current?.data
+  const statistics = data ? [
+    ['Registered accounts', data.registeredAccounts],
+    ['Verified active accounts', data.verifiedActiveAccounts],
+    ['Available public listings', data.availableListings],
+    ['Archived listings', data.archivedListings],
+    ['Completed loans', data.completedLoans],
+    ['Completed donations', data.completedDonations],
+    ['Completed exchanges', data.completedExchanges],
+    ['Published reviews', data.publishedReviews],
+  ] as const : []
 
   return <>
     <h1>Administration</h1>
-    <section className="account-card">
-      <div className="account-icon"><ShieldCheck size={24} aria-hidden="true" /></div>
-      <p role="status">{result === 'loading' ? 'Checking access…' : result === 'allowed' ? 'Administrator access confirmed.' : 'Unable to confirm administrator access.'}</p>
-      <Link className="text-link" to="/dashboard">Back to dashboard</Link>
+    <Link className="text-link" to="/dashboard">Back to dashboard</Link>
+    <section className="dashboard-summary" aria-labelledby="platform-statistics">
+      <h2 id="platform-statistics">Platform statistics</h2>
+      {!current && <p role="status">Loading platform statistics…</p>}
+      {current && !data && <p role="alert">Platform statistics are unavailable. Check your administrator access and try again.</p>}
+      {data && <dl className="dashboard-grid">{statistics.map(([label, value]) =>
+        <div className="dashboard-tile" key={label}><dt>{label}</dt><dd><strong>{value}</strong></dd></div>
+      )}</dl>}
     </section>
   </>
 }

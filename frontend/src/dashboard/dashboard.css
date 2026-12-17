@@ -4,4 +4,5 @@
 .dashboard-tile { display: flex; flex-direction: column; gap: .5rem; padding: 1rem; border: 1px solid var(--line); border-radius: 14px; background: var(--surface); color: inherit; text-decoration: none; }
 .dashboard-tile strong { color: var(--mint); font-size: 2rem; line-height: 1; }
 .dashboard-tile span { line-height: 1.3; }
-.dashboard-tile:hover, .dashboard-tile:focus-visible { border-color: var(--mint); }
+.dashboard-tile dd { margin: 0; }
+a.dashboard-tile:hover, a.dashboard-tile:focus-visible { border-color: var(--mint); }
