@@ -8,23 +8,24 @@ interface Listing { id: string; title: string; isModerated: boolean; status: str
 interface Page<T> { items: T[]; page: number; totalCount: number }
 
 export function ModerationPanel({ token }: { token: string }) {
-  const [page, setPage] = useState(1)
+  const [memberPage, setMemberPage] = useState(1)
+  const [listingPage, setListingPage] = useState(1)
   const [revision, setRevision] = useState(0)
-  const [data, setData] = useState<{ token: string; page: number; members: Page<Member>; listings: Page<Listing> } | null>(null)
+  const [data, setData] = useState<{ token: string; memberPage: number; listingPage: number; members: Page<Member>; listings: Page<Listing> } | null>(null)
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
-  const current = data?.token === token && data.page === page ? data : null
+  const current = data?.token === token && data.memberPage === memberPage && data.listingPage === listingPage ? data : null
   useEffect(() => {
     let active = true
-    const config = { headers: { Authorization: `Bearer ${token}` }, params: { page }, timeout: 15000 }
+    const config = { headers: { Authorization: `Bearer ${token}` }, timeout: 15000 }
     void Promise.all([
-      axios.get<Page<Member>>('/api/moderation/members', config),
-      axios.get<Page<Listing>>('/api/moderation/listings', config),
+      axios.get<Page<Member>>('/api/moderation/members', { ...config, params: { page: memberPage } }),
+      axios.get<Page<Listing>>('/api/moderation/listings', { ...config, params: { page: listingPage } }),
     ]).then(([members, listings]) => {
-      if (active) setData({ token, page, members: members.data, listings: listings.data })
+      if (active) setData({ token, memberPage, listingPage, members: members.data, listings: listings.data })
     }, () => { if (active) setError('Moderation data could not be loaded.') })
     return () => { active = false }
-  }, [token, page, revision])
+  }, [token, memberPage, listingPage, revision])
 
   async function submit(event: FormEvent<HTMLFormElement>, type: string, id: string, restricted: boolean) {
     event.preventDefault()
@@ -47,8 +48,9 @@ export function ModerationPanel({ token }: { token: string }) {
     <h2>Member and listing moderation</h2>
     {error && <p role="alert">{error}</p>}
     {!current && !error && <p role="status">Loading moderation data…</p>}
-    {current && <>
-      <h3>Members</h3>
+    {current && <div className="moderation-columns">
+      <section className="moderation-column" aria-labelledby="moderation-members-heading">
+      <h3 id="moderation-members-heading">Members</h3>
       {current.members.items.map(member => <article className="account-card" key={member.id}>
         <strong>{member.displayName}</strong><p>Member ID {member.id}</p>
         <p>{member.isActive ? 'Active' : 'Suspended'}{member.isAdmin ? ' · Administrator' : ''}</p>
@@ -57,7 +59,14 @@ export function ModerationPanel({ token }: { token: string }) {
           <button className="button button-outline" disabled={busy}>{member.isActive ? 'Suspend member' : 'Reactivate member'}</button>
         </form>}
       </article>)}
-      <h3>Listings</h3>
+      <nav aria-label="Member pages">
+        <button className="button button-outline" disabled={busy || memberPage === 1} onClick={() => setMemberPage(value => value - 1)}>Previous members</button>
+        <span> Page {memberPage} </span>
+        <button className="button button-outline" disabled={busy || memberPage * 20 >= current.members.totalCount} onClick={() => setMemberPage(value => value + 1)}>Next members</button>
+      </nav>
+      </section>
+      <section className="moderation-column" aria-labelledby="moderation-listings-heading">
+      <h3 id="moderation-listings-heading">Listings</h3>
       {current.listings.items.map(listing => <article className="account-card" key={listing.id}>
         <strong>{listing.title}</strong><p>{listing.status} · {listing.isModerated ? 'Hidden by moderation' : 'Allowed'}</p>
         <form onSubmit={event => void submit(event, 'listings', listing.id, !listing.isModerated)}>
@@ -65,11 +74,12 @@ export function ModerationPanel({ token }: { token: string }) {
           <button className="button button-outline" disabled={busy}>{listing.isModerated ? 'Allow listing' : 'Hide listing'}</button>
         </form>
       </article>)}
-      <nav aria-label="Moderation pages">
-        <button className="button button-outline" disabled={busy || page === 1} onClick={() => setPage(value => value - 1)}>Previous</button>
-        <span> Page {page} </span>
-        <button className="button button-outline" disabled={busy || page * 20 >= Math.max(current.members.totalCount, current.listings.totalCount)} onClick={() => setPage(value => value + 1)}>Next</button>
+      <nav aria-label="Listing pages">
+        <button className="button button-outline" disabled={busy || listingPage === 1} onClick={() => setListingPage(value => value - 1)}>Previous listings</button>
+        <span> Page {listingPage} </span>
+        <button className="button button-outline" disabled={busy || listingPage * 20 >= current.listings.totalCount} onClick={() => setListingPage(value => value + 1)}>Next listings</button>
       </nav>
-    </>}
+      </section>
+    </div>}
   </section>
 }
