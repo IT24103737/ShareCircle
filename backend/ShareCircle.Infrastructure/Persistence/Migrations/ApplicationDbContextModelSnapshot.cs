@@ -530,6 +530,9 @@ namespace ShareCircle.Infrastructure.Persistence.Migrations
                         .HasMaxLength(2000)
                         .HasColumnType("character varying(2000)");
 
+                    b.Property<bool>("IsModerated")
+                        .HasColumnType("boolean");
+
                     b.Property<string>("ListingType")
                         .IsRequired()
                         .HasMaxLength(16)
@@ -732,6 +735,43 @@ namespace ShareCircle.Infrastructure.Persistence.Migrations
                         {
                             t.HasCheckConstraint("CK_MessageThreads_Participants", "\"OwnerId\" <> \"ParticipantId\"");
                         });
+                });
+
+            modelBuilder.Entity("ShareCircle.Domain.Entities.ModerationAction", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Action")
+                        .IsRequired()
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)");
+
+                    b.Property<Guid>("ActorId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("Reason")
+                        .IsRequired()
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)");
+
+                    b.Property<Guid>("TargetId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("TargetType")
+                        .IsRequired()
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("TargetId", "CreatedAt");
+
+                    b.ToTable("ModerationActions");
                 });
 
             modelBuilder.Entity("ShareCircle.Domain.Entities.OnboardingSession", b =>

@@ -13,7 +13,7 @@ internal sealed class AdminDashboardService(ApplicationDbContext context) : IAdm
         var registered = await context.Users.CountAsync(cancellationToken);
         var verified = await context.Users.CountAsync(user =>
             user.IsActive && user.EmailConfirmed && user.PhoneNumberConfirmed, cancellationToken);
-        var available = await context.ItemListings.CountAsync(item => item.Status == ListingStatus.Available &&
+        var available = await context.ItemListings.CountAsync(item => !item.IsModerated && item.Status == ListingStatus.Available &&
             item.Category.IsActive && context.Users.Any(owner => owner.Id == item.OwnerId &&
                 owner.IsActive && owner.EmailConfirmed && owner.PhoneNumberConfirmed), cancellationToken);
         var archived = await context.ItemListings.CountAsync(item =>

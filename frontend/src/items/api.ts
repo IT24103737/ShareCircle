@@ -25,6 +25,7 @@ export interface Listing {
   updatedAt: string
   hasPhoto: boolean
   canRestore?: boolean
+  isModerated?: boolean
 }
 
 export interface ListingPage {

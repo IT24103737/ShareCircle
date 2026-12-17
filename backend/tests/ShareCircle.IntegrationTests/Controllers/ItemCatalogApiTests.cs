@@ -55,6 +55,7 @@ public sealed class ItemCatalogApiTests : IClassFixture<DatabaseFixture>, IAsync
         await using var context = _database.CreateContext();
         if (_userIds.Count > 0)
         {
+            await context.ModerationActions.Where(action => _userIds.Contains(action.ActorId)).ExecuteDeleteAsync();
             await context.MemberReviews.Where(item => _userIds.Contains(item.ReviewerId) ||
                 _userIds.Contains(item.ReviewedUserId)).ExecuteDeleteAsync();
             await context.DirectMessages.Where(item => _userIds.Contains(item.SenderId) ||
@@ -1006,6 +1007,53 @@ public sealed class ItemCatalogApiTests : IClassFixture<DatabaseFixture>, IAsync
         BaseAddress = new Uri("https://localhost"),
         AllowAutoRedirect = false
     });
+
+    [Fact]
+    public async Task Moderation_HidesListingsAndRevokesSuspendedMemberSessions()
+    {
+        var (adminId, admin) = await SignInAsync();
+        var (ownerId, owner) = await SignInAsync();
+        using var adminClient = admin;
+        using var ownerClient = owner;
+        using (var scope = _factory.Services.CreateScope())
+        {
+            var manager = scope.ServiceProvider.GetRequiredService<UserManager<ApplicationUser>>();
+            Assert.True((await manager.AddToRoleAsync((await manager.FindByIdAsync(adminId.ToString()))!, Roles.Admin)).Succeeded);
+        }
+        var listing = await CreateListingAsync(owner, Request(await CategoryAsync()));
+        using var anonymous = await _guest.GetAsync("/api/moderation/members");
+        using var forbidden = await owner.GetAsync("/api/moderation/listings");
+        Assert.Equal(HttpStatusCode.Unauthorized, anonymous.StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden, forbidden.StatusCode);
+        using var invalid = await admin.PutAsJsonAsync($"/api/moderation/listings/{listing.Id}", new { restricted = true, reason = "" });
+        Assert.Equal(HttpStatusCode.BadRequest, invalid.StatusCode);
+        using var hidden = await admin.PutAsJsonAsync($"/api/moderation/listings/{listing.Id}", new { restricted = true, reason = "Policy review" });
+        Assert.Equal(HttpStatusCode.NoContent, hidden.StatusCode);
+        using var unavailable = await _guest.GetAsync($"{ListingsPath}/{listing.Id}");
+        Assert.Equal(HttpStatusCode.NotFound, unavailable.StatusCode);
+        var mine = await owner.GetFromJsonAsync<ListingPage>($"{ListingsPath}/mine");
+        Assert.True(Assert.Single(mine!.Items).IsModerated);
+        using var edited = await owner.PutAsJsonAsync($"{ListingsPath}/{listing.Id}", Request(listing.CategoryId));
+        Assert.Equal(HttpStatusCode.OK, edited.StatusCode);
+        using var stillHidden = await _guest.GetAsync($"{ListingsPath}/{listing.Id}");
+        Assert.Equal(HttpStatusCode.NotFound, stillHidden.StatusCode);
+        using var restored = await admin.PutAsJsonAsync($"/api/moderation/listings/{listing.Id}", new { restricted = false, reason = "Review completed" });
+        Assert.Equal(HttpStatusCode.NoContent, restored.StatusCode);
+        using var visible = await _guest.GetAsync($"{ListingsPath}/{listing.Id}");
+        Assert.Equal(HttpStatusCode.OK, visible.StatusCode);
+        using var protectedAdmin = await admin.PutAsJsonAsync($"/api/moderation/members/{adminId}", new { restricted = true, reason = "Test protection" });
+        Assert.Equal(HttpStatusCode.Conflict, protectedAdmin.StatusCode);
+        using var suspended = await admin.PutAsJsonAsync($"/api/moderation/members/{ownerId}", new { restricted = true, reason = "Policy review" });
+        Assert.Equal(HttpStatusCode.NoContent, suspended.StatusCode);
+        using var rejectedSession = await owner.GetAsync("/api/users/me");
+        Assert.Equal(HttpStatusCode.Unauthorized, rejectedSession.StatusCode);
+        using var reactivated = await admin.PutAsJsonAsync($"/api/moderation/members/{ownerId}", new { restricted = false, reason = "Review completed" });
+        Assert.Equal(HttpStatusCode.NoContent, reactivated.StatusCode);
+        using var oldSession = await owner.GetAsync("/api/users/me");
+        Assert.Equal(HttpStatusCode.Unauthorized, oldSession.StatusCode);
+        await using var context = _database.CreateContext();
+        Assert.Equal(4, await context.ModerationActions.CountAsync(action => action.ActorId == adminId));
+    }
 
     private async Task<(Guid OwnerId, HttpClient Client)> SignInAsync()
     {

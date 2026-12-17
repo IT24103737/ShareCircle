@@ -76,7 +76,7 @@ Optional features must not delay the core application.
 - [x] Implement wishlist
 - [x] Implement user dashboard
 - [x] Implement administration dashboard with platform totals
-- [ ] Add user and listing moderation workflows
+- [x] Add user and listing moderation workflows
 
 ## Day 6 - Unique Features and Quality
 

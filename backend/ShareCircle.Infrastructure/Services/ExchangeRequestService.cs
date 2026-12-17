@@ -29,7 +29,7 @@ internal sealed class ExchangeRequestService(ApplicationDbContext context) : IEx
 
         var listings = await context.ItemListings.Where(item =>
             (item.Id == input.RequestedListingId || item.Id == input.OfferedListingId) &&
-            item.ListingType == ListingType.Exchange && item.Status == ListingStatus.Available &&
+            item.ListingType == ListingType.Exchange && !item.IsModerated && item.Status == ListingStatus.Available &&
             item.Category.IsActive && context.Users.Any(owner => owner.Id == item.OwnerId && owner.IsActive &&
                 owner.EmailConfirmed && owner.PhoneNumberConfirmed)).ToListAsync(cancellationToken);
         var requested = listings.SingleOrDefault(item => item.Id == input.RequestedListingId);
@@ -151,7 +151,7 @@ internal sealed class ExchangeRequestService(ApplicationDbContext context) : IEx
         var requested = request.RequestedListing;
         var offered = request.OfferedListing;
         return requested.Id != offered.Id && requested.OwnerId != request.RequesterId &&
-            offered.OwnerId == request.RequesterId && requested.Status == ListingStatus.Available &&
+            offered.OwnerId == request.RequesterId && !requested.IsModerated && !offered.IsModerated && requested.Status == ListingStatus.Available &&
             offered.Status == ListingStatus.Available && requested.ListingType == ListingType.Exchange &&
             offered.ListingType == ListingType.Exchange && requested.Category.IsActive && offered.Category.IsActive &&
             await context.Users.CountAsync(user => (user.Id == requested.OwnerId || user.Id == request.RequesterId) &&

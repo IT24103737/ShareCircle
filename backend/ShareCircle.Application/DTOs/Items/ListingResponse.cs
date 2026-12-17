@@ -19,6 +19,7 @@ public sealed record ListingResponse(
     bool HasPhoto)
 {
     public bool CanRestore { get; init; } = true;
+    public bool IsModerated { get; init; }
 }
 
 public sealed record ListingPage(

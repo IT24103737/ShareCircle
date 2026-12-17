@@ -14,7 +14,8 @@ internal sealed class ItemCatalogService(ApplicationDbContext context) : IItemCa
     private static readonly Expression<Func<ItemListing, ListingResponse>> ProjectListing = listing => new(
         listing.Id, listing.OwnerId, listing.CategoryId, listing.Category.Name,
         listing.Title, listing.Description, listing.Condition, listing.ListingType,
-        listing.Status, listing.City, listing.CreatedAt, listing.UpdatedAt, listing.Photo != null);
+        listing.Status, listing.City, listing.CreatedAt, listing.UpdatedAt, listing.Photo != null)
+        { IsModerated = listing.IsModerated };
 
     private static readonly Func<ItemListing, ListingResponse> MapListing = ProjectListing.Compile();
 
@@ -296,7 +297,7 @@ internal sealed class ItemCatalogService(ApplicationDbContext context) : IItemCa
             exchange.Status == ExchangeRequestStatus.Approved, cancellationToken);
 
     private IQueryable<ItemListing> PublicListings() => context.ItemListings.AsNoTracking()
-        .Where(listing => listing.Status != ListingStatus.Archived && listing.Category.IsActive &&
+        .Where(listing => !listing.IsModerated && listing.Status != ListingStatus.Archived && listing.Category.IsActive &&
             context.Users.Any(owner => owner.Id == listing.OwnerId && owner.IsActive &&
                 owner.EmailConfirmed && owner.PhoneNumberConfirmed));
 

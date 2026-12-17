@@ -24,7 +24,7 @@ internal sealed class DonationRequestService(ApplicationDbContext context) : IDo
     {
         if (listingId == Guid.Empty) return new DonationWriteResult(DonationWriteStatus.Invalid);
         var listing = await context.ItemListings.SingleOrDefaultAsync(item => item.Id == listingId &&
-            item.ListingType == ListingType.Donate && item.Status == ListingStatus.Available &&
+            item.ListingType == ListingType.Donate && !item.IsModerated && item.Status == ListingStatus.Available &&
             item.Category.IsActive && context.Users.Any(owner => owner.Id == item.OwnerId && owner.IsActive &&
                 owner.EmailConfirmed && owner.PhoneNumberConfirmed), cancellationToken);
         if (listing is null) return new DonationWriteResult(DonationWriteStatus.NotFound);
@@ -64,7 +64,7 @@ internal sealed class DonationRequestService(ApplicationDbContext context) : IDo
         var request = await FindForOwnerAsync(ownerId, requestId, cancellationToken);
         if (request is null) return new DonationWriteResult(DonationWriteStatus.NotFound);
         if (request.Status != DonationRequestStatus.Pending ||
-            request.Listing.Status != ListingStatus.Available ||
+            request.Listing.IsModerated || request.Listing.Status != ListingStatus.Available ||
             request.Listing.ListingType != ListingType.Donate ||
             !request.Listing.Category.IsActive ||
             !await context.Users.AnyAsync(user => user.Id == request.RecipientId && user.IsActive &&

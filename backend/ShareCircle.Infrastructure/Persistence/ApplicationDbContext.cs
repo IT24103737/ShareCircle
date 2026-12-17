@@ -40,6 +40,7 @@ public class ApplicationDbContext
     public DbSet<MessageThread> MessageThreads => Set<MessageThread>();
     public DbSet<DirectMessage> DirectMessages => Set<DirectMessage>();
     public DbSet<MemberReview> MemberReviews => Set<MemberReview>();
+    public DbSet<ModerationAction> ModerationActions => Set<ModerationAction>();
 
     public DbSet<BorrowingTransaction> BorrowingTransactions => Set<BorrowingTransaction>();
 

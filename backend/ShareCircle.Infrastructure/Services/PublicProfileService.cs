@@ -19,7 +19,7 @@ internal sealed class PublicProfileService(ApplicationDbContext context) : IPubl
                 user.PublicCity,
                 user.CreatedAt,
                 context.ItemListings.Count(listing => listing.OwnerId == user.Id &&
-                    listing.Status != ListingStatus.Archived && listing.Category.IsActive)))
+                    !listing.IsModerated && listing.Status != ListingStatus.Archived && listing.Category.IsActive)))
             .SingleOrDefaultAsync(cancellationToken);
     }
 

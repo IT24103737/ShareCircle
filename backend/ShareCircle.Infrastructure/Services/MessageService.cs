@@ -19,7 +19,7 @@ internal sealed class MessageService(ApplicationDbContext context) : IMessageSer
         if (existing is not null) return new ThreadWriteResult(MessageWriteStatus.Saved, existing);
 
         var listing = await context.ItemListings.AsNoTracking().SingleOrDefaultAsync(item =>
-            item.Id == listingId && item.Status != ListingStatus.Archived && item.Category.IsActive &&
+            item.Id == listingId && !item.IsModerated && item.Status != ListingStatus.Archived && item.Category.IsActive &&
             context.Users.Any(owner => owner.Id == item.OwnerId && owner.IsActive &&
                 owner.EmailConfirmed && owner.PhoneNumberConfirmed), cancellationToken);
         if (listing is null) return new ThreadWriteResult(MessageWriteStatus.NotFound);

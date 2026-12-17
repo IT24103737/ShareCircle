@@ -32,7 +32,7 @@ internal sealed class BorrowRequestService(ApplicationDbContext context) : IBorr
         }
 
         var listing = await context.ItemListings.SingleOrDefaultAsync(item =>
-            item.Id == input.ListingId && item.Status == ListingStatus.Available &&
+            item.Id == input.ListingId && !item.IsModerated && item.Status == ListingStatus.Available &&
             item.ListingType == ListingType.Borrow && item.Category.IsActive &&
             context.Users.Any(owner => owner.Id == item.OwnerId && owner.IsActive &&
                 owner.EmailConfirmed && owner.PhoneNumberConfirmed), cancellationToken);
@@ -84,7 +84,7 @@ internal sealed class BorrowRequestService(ApplicationDbContext context) : IBorr
         if (request is null) return new BorrowWriteResult(BorrowWriteStatus.NotFound);
         if (request.Status != BorrowRequestStatus.Pending ||
             request.StartDate < DateOnly.FromDateTime(DateTime.UtcNow) ||
-            request.Listing.Status != ListingStatus.Available ||
+            request.Listing.IsModerated || request.Listing.Status != ListingStatus.Available ||
             request.Listing.ListingType != ListingType.Borrow ||
             !request.Listing.Category.IsActive ||
             !await context.Users.AnyAsync(user => user.Id == request.BorrowerId && user.IsActive &&

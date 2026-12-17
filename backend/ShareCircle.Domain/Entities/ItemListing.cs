@@ -5,6 +5,7 @@ namespace ShareCircle.Domain.Entities;
 public sealed class ItemListing
 {
     public Guid Id { get; init; } = Guid.NewGuid();
+    public bool IsModerated { get; set; }
     public Guid OwnerId { get; init; }
     public Guid CategoryId { get; set; }
     public ItemCategory Category { get; set; } = null!;

@@ -8,6 +8,7 @@ import { Brand, FormMessages } from './AuthLayout'
 import { getAdminDashboard, getMemberDashboard } from '../dashboard/api'
 import type { AdminDashboard, MemberDashboard } from '../dashboard/api'
 import '../dashboard/dashboard.css'
+import { ModerationPanel } from '../dashboard/ModerationPanel'
 
 export function HomePage() {
   const { status } = useAuth()
@@ -202,6 +203,7 @@ function AdminPage() {
       {data && <dl className="dashboard-grid">{statistics.map(([label, value]) =>
         <div className="dashboard-tile" key={label}><dt>{label}</dt><dd><strong>{value}</strong></dd></div>
       )}</dl>}
+      {data && accessToken && <ModerationPanel token={accessToken} />}
     </section>
   </>
 }
