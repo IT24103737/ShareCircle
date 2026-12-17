@@ -14,7 +14,7 @@ internal sealed class ModerationService(ApplicationDbContext context) : IModerat
         var count = await context.Users.CountAsync(cancellationToken);
         var items = await context.Users.AsNoTracking().OrderByDescending(user => user.CreatedAt).ThenBy(user => user.Id)
             .Skip((page - 1) * 20).Take(20).Select(user => new ModerationMember(user.Id,
-                user.PublicDisplayName ?? "ShareCircle member", user.IsActive,
+                user.PublicDisplayName ?? ((user.FirstName + " " + user.LastName).Trim() == "" ? "Member " + user.Id.ToString().Substring(0, 8) : (user.FirstName + " " + user.LastName).Trim()), user.IsActive,
                 context.UserRoles.Any(link => link.UserId == user.Id &&
                     context.Roles.Any(role => role.Id == link.RoleId && role.Name == Roles.Admin))))
             .ToListAsync(cancellationToken);

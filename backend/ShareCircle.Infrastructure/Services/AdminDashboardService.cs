@@ -13,10 +13,10 @@ internal sealed class AdminDashboardService(ApplicationDbContext context) : IAdm
         IQueryable<AdminStatisticRow> rows = category switch
         {
             "registered-accounts" => context.Users.OrderBy(user => user.Id).Select(user => new AdminStatisticRow(user.Id,
-                user.PublicDisplayName ?? "ShareCircle member", user.IsActive ? "Active" : "Suspended")),
+                user.PublicDisplayName ?? ((user.FirstName + " " + user.LastName).Trim() == "" ? "Member " + user.Id.ToString().Substring(0, 8) : (user.FirstName + " " + user.LastName).Trim()), user.IsActive ? "Active" : "Suspended")),
             "verified-accounts" => context.Users.Where(user => user.IsActive && user.EmailConfirmed && user.PhoneNumberConfirmed)
                 .OrderBy(user => user.Id)
-                .Select(user => new AdminStatisticRow(user.Id, user.PublicDisplayName ?? "ShareCircle member", "Verified active member")),
+                .Select(user => new AdminStatisticRow(user.Id, user.PublicDisplayName ?? ((user.FirstName + " " + user.LastName).Trim() == "" ? "Member " + user.Id.ToString().Substring(0, 8) : (user.FirstName + " " + user.LastName).Trim()), "Verified active member")),
             "available-listings" => context.ItemListings.Where(item => !item.IsModerated && item.Status == ListingStatus.Available &&
                 item.Category.IsActive && context.Users.Any(owner => owner.Id == item.OwnerId && owner.IsActive &&
                     owner.EmailConfirmed && owner.PhoneNumberConfirmed)).OrderBy(item => item.Id)

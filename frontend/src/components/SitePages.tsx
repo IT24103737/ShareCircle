@@ -218,12 +218,12 @@ function AdminPage() {
       {data && <div className="dashboard-grid">{statistics.map(([label, value, key]) =>
         <Link className="dashboard-tile" key={key} to={`/admin?category=${key}`}><span>{label}</span>{' '}<strong>{value}</strong></Link>
       )}</div>}
-      {category && <section className="dashboard-summary" aria-labelledby="statistic-detail">
+      {category && <section className="dashboard-summary admin-statistic-detail" aria-labelledby="statistic-detail">
         <h2 id="statistic-detail">{statistics.find(([, , key]) => key === category)?.[0] ?? 'Statistic details'}</h2>
         {detail?.key !== `${accessToken}:${category}:${page}` && <p role="status">Loading records…</p>}
         {detail?.key === `${accessToken}:${category}:${page}` && !detail.data && <p role="alert">Records could not be loaded.</p>}
         {detail?.key === `${accessToken}:${category}:${page}` && detail.data && <>
-          {detail.data.items.map(item => <article className="account-card" key={item.id}><strong>{item.title}</strong><p>{item.detail}</p></article>)}
+          <div className="admin-statistic-list">{detail.data.items.map(item => <article className="account-card" key={item.id}><strong>{item.title}</strong><p>{item.detail}</p></article>)}</div>
           {detail.data.totalCount === 0 && <p>No records in this category.</p>}
           <nav aria-label="Statistic pages"><button className="button button-outline" disabled={page === 1} onClick={() => setSearchParams({ category, page: String(page - 1) })}>Previous</button>
             <span> Page {page} </span><button className="button button-outline" disabled={page * 20 >= detail.data.totalCount} onClick={() => setSearchParams({ category, page: String(page + 1) })}>Next</button></nav>

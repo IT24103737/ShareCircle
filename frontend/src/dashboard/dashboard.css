@@ -14,3 +14,8 @@ a.dashboard-tile:hover, a.dashboard-tile:focus-visible { border-color: var(--min
 .moderation-column .account-card input { display: block; width: 100%; box-sizing: border-box; margin-top: 6px; }
 .moderation-column nav { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin-top: 16px; }
 @media (max-width: 800px) { .moderation-columns { grid-template-columns: 1fr; } }
+.admin-statistic-detail { max-width: 760px; }
+.admin-statistic-list { display: grid; gap: 16px; margin-top: 22px; }
+.admin-statistic-list .account-card { width: 100%; box-sizing: border-box; margin: 0; }
+.admin-statistic-detail nav { display: flex; align-items: center; flex-wrap: wrap; gap: 12px; margin: 24px 0 20px; }
+.admin-statistic-detail > .text-link { display: inline-flex; margin-bottom: 18px; }
