@@ -49,7 +49,7 @@ vi.mock('./items/api', () => ({
 }))
 
 vi.mock('./items/photo', () => ({ prepareListingPhoto: vi.fn() }))
-vi.mock('./dashboard/api', () => ({ getMemberDashboard: vi.fn(), getAdminDashboard: vi.fn() }))
+vi.mock('./dashboard/api', () => ({ getMemberDashboard: vi.fn(), getAdminDashboard: vi.fn(), getAdminStatistic: vi.fn() }))
 
 vi.mock('./profiles/api', () => ({
   getPublicProfile: vi.fn(),
@@ -314,11 +314,18 @@ describe('ShareCircle browser authentication', () => {
       registeredAccounts: 32, verifiedActiveAccounts: 24, availableListings: 16,
       archivedListings: 4, completedLoans: 3, completedDonations: 6, completedExchanges: 2, publishedReviews: 11,
     })
-    open('/admin')
+    vi.mocked(dashboardApi.getAdminStatistic).mockResolvedValue({ items: [
+      { id: 'member-1', title: 'Community Maker', detail: 'Active' },
+    ], page: 1, totalCount: 1 })
+    const user = open('/admin')
 
     expect(await screen.findByText('Registered accounts')).toBeInTheDocument()
     expect(screen.getByText('32')).toBeInTheDocument()
     expect(dashboardApi.getAdminDashboard).toHaveBeenCalledWith('restored')
+    expect(screen.getByRole('link', { name: 'Registered accounts 32' })).toHaveAttribute('href', '/admin?category=registered-accounts')
+    await user.click(screen.getByRole('link', { name: 'Registered accounts 32' }))
+    expect(await screen.findByText('Community Maker')).toBeInTheDocument()
+    expect(dashboardApi.getAdminStatistic).toHaveBeenCalledWith('restored', 'registered-accounts', 1)
   })
 
   it('does not load admin data for a regular user', async () => {

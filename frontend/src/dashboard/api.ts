@@ -22,6 +22,18 @@ export interface AdminDashboard {
   publishedReviews: number
 }
 
+export interface AdminStatisticPage {
+  items: { id: string; title: string; detail: string }[]
+  page: number
+  totalCount: number
+}
+
+export async function getAdminStatistic(token: string, category: string, page: number) {
+  return (await axios.get<AdminStatisticPage>(`/api/dashboard/admin/${encodeURIComponent(category)}`, {
+    headers: { Authorization: `Bearer ${token}` }, params: { page }, timeout: 15000,
+  })).data
+}
+
 export async function getAdminDashboard(token: string) {
   return (await axios.get<AdminDashboard>('/api/dashboard/admin', {
     headers: { Authorization: `Bearer ${token}` }, timeout: 15000,

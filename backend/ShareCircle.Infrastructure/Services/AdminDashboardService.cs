@@ -8,6 +8,42 @@ namespace ShareCircle.Infrastructure.Services;
 
 internal sealed class AdminDashboardService(ApplicationDbContext context) : IAdminDashboardService
 {
+    public async Task<AdminStatisticPage?> DetailAsync(string category, int page, CancellationToken cancellationToken)
+    {
+        IQueryable<AdminStatisticRow> rows = category switch
+        {
+            "registered-accounts" => context.Users.OrderBy(user => user.Id).Select(user => new AdminStatisticRow(user.Id,
+                user.PublicDisplayName ?? "ShareCircle member", user.IsActive ? "Active" : "Suspended")),
+            "verified-accounts" => context.Users.Where(user => user.IsActive && user.EmailConfirmed && user.PhoneNumberConfirmed)
+                .OrderBy(user => user.Id)
+                .Select(user => new AdminStatisticRow(user.Id, user.PublicDisplayName ?? "ShareCircle member", "Verified active member")),
+            "available-listings" => context.ItemListings.Where(item => !item.IsModerated && item.Status == ListingStatus.Available &&
+                item.Category.IsActive && context.Users.Any(owner => owner.Id == item.OwnerId && owner.IsActive &&
+                    owner.EmailConfirmed && owner.PhoneNumberConfirmed)).OrderBy(item => item.Id)
+                .Select(item => new AdminStatisticRow(item.Id, item.Title, item.City)),
+            "archived-listings" => context.ItemListings.Where(item => item.Status == ListingStatus.Archived).OrderBy(item => item.Id)
+                .Select(item => new AdminStatisticRow(item.Id, item.Title, "Archived")),
+            "completed-loans" => context.BorrowRequests.Where(item => item.Status == BorrowRequestStatus.Completed).OrderBy(item => item.Id)
+                .Select(item => new AdminStatisticRow(item.Id, item.Listing.Title, "Completed borrowing")),
+            "completed-donations" => context.DonationRequests.Where(item => item.Status == DonationRequestStatus.Completed).OrderBy(item => item.Id)
+                .Select(item => new AdminStatisticRow(item.Id, item.Listing.Title, "Completed donation")),
+            "completed-exchanges" => context.ExchangeRequests.Where(item => item.Status == ExchangeRequestStatus.Completed).OrderBy(item => item.Id)
+                .Select(item => new AdminStatisticRow(item.Id, item.RequestedListing.Title, "Completed exchange")),
+            "published-reviews" => context.MemberReviews.Where(review => context.Users.Any(member =>
+                    member.Id == review.ReviewedUserId && member.IsActive && member.EmailConfirmed && member.PhoneNumberConfirmed))
+                .OrderBy(review => review.Id)
+                .Select(review => new AdminStatisticRow(review.Id,
+                    context.Users.Where(member => member.Id == review.ReviewedUserId)
+                        .Select(member => member.PublicDisplayName).FirstOrDefault() ?? "ShareCircle member",
+                    review.Rating + " / 5")),
+            _ => null!
+        };
+        if (rows is null) return null;
+        var count = await rows.CountAsync(cancellationToken);
+        var items = await rows.Skip((page - 1) * 20).Take(20).ToListAsync(cancellationToken);
+        return new AdminStatisticPage(items, page, count);
+    }
+
     public async Task<AdminDashboardResponse> GetAsync(CancellationToken cancellationToken)
     {
         var registered = await context.Users.CountAsync(cancellationToken);

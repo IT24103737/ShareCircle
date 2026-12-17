@@ -22,4 +22,13 @@ public sealed class DashboardController(IMemberDashboardService dashboard, IAdmi
     [HttpGet("admin")]
     public async Task<ActionResult<AdminDashboardResponse>> GetAdmin(CancellationToken cancellationToken) =>
         Ok(await adminDashboard.GetAsync(cancellationToken));
+
+    [Authorize(Roles = Roles.Admin)]
+    [HttpGet("admin/{category}")]
+    public async Task<ActionResult<AdminStatisticPage>> Detail(string category, [FromQuery] int page,
+        CancellationToken cancellationToken)
+    {
+        var result = await adminDashboard.DetailAsync(category, Math.Clamp(page, 1, 10000), cancellationToken);
+        return result is null ? NotFound() : Ok(result);
+    }
 }

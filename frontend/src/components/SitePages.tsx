@@ -1,12 +1,12 @@
 import { ArrowRight, LogOut, UserRound } from 'lucide-react'
 import { useEffect, useState } from 'react'
-import { Link, Navigate, Outlet, useLocation } from 'react-router-dom'
+import { Link, Navigate, Outlet, useLocation, useSearchParams } from 'react-router-dom'
 import { readAuthError } from '../auth/api'
 import { returnPath } from '../auth/navigation'
 import { useAuth } from '../auth/session'
 import { Brand, FormMessages } from './AuthLayout'
-import { getAdminDashboard, getMemberDashboard } from '../dashboard/api'
-import type { AdminDashboard, MemberDashboard } from '../dashboard/api'
+import { getAdminDashboard, getAdminStatistic, getMemberDashboard } from '../dashboard/api'
+import type { AdminDashboard, AdminStatisticPage, MemberDashboard } from '../dashboard/api'
 import '../dashboard/dashboard.css'
 import { ModerationPanel } from '../dashboard/ModerationPanel'
 
@@ -169,7 +169,11 @@ export function AdminRoute() {
 
 function AdminPage() {
   const { accessToken } = useAuth()
+  const [searchParams, setSearchParams] = useSearchParams()
+  const category = searchParams.get('category')
+  const page = Math.max(1, Number(searchParams.get('page')) || 1)
   const [snapshot, setSnapshot] = useState<{ token: string; data?: AdminDashboard } | null>(null)
+  const [detail, setDetail] = useState<{ key: string; data?: AdminStatisticPage } | null>(null)
   const current = snapshot?.token === accessToken ? snapshot : null
 
   useEffect(() => {
@@ -181,16 +185,27 @@ function AdminPage() {
     return () => { active = false }
   }, [accessToken])
 
+  useEffect(() => {
+    if (!accessToken || !category) return
+    let active = true
+    const key = `${accessToken}:${category}:${page}`
+    void getAdminStatistic(accessToken, category, page).then(
+      data => { if (active) setDetail({ key, data }) },
+      () => { if (active) setDetail({ key }) },
+    )
+    return () => { active = false }
+  }, [accessToken, category, page])
+
   const data = current?.data
   const statistics = data ? [
-    ['Registered accounts', data.registeredAccounts],
-    ['Verified active accounts', data.verifiedActiveAccounts],
-    ['Available public listings', data.availableListings],
-    ['Archived listings', data.archivedListings],
-    ['Completed loans', data.completedLoans],
-    ['Completed donations', data.completedDonations],
-    ['Completed exchanges', data.completedExchanges],
-    ['Published reviews', data.publishedReviews],
+    ['Registered accounts', data.registeredAccounts, 'registered-accounts'],
+    ['Verified active accounts', data.verifiedActiveAccounts, 'verified-accounts'],
+    ['Available public listings', data.availableListings, 'available-listings'],
+    ['Archived listings', data.archivedListings, 'archived-listings'],
+    ['Completed loans', data.completedLoans, 'completed-loans'],
+    ['Completed donations', data.completedDonations, 'completed-donations'],
+    ['Completed exchanges', data.completedExchanges, 'completed-exchanges'],
+    ['Published reviews', data.publishedReviews, 'published-reviews'],
   ] as const : []
 
   return <>
@@ -200,10 +215,22 @@ function AdminPage() {
       <h2 id="platform-statistics">Platform statistics</h2>
       {!current && <p role="status">Loading platform statistics…</p>}
       {current && !data && <p role="alert">Platform statistics are unavailable. Check your administrator access and try again.</p>}
-      {data && <dl className="dashboard-grid">{statistics.map(([label, value]) =>
-        <div className="dashboard-tile" key={label}><dt>{label}</dt><dd><strong>{value}</strong></dd></div>
-      )}</dl>}
-      {data && accessToken && <ModerationPanel token={accessToken} />}
+      {data && <div className="dashboard-grid">{statistics.map(([label, value, key]) =>
+        <Link className="dashboard-tile" key={key} to={`/admin?category=${key}`}><span>{label}</span>{' '}<strong>{value}</strong></Link>
+      )}</div>}
+      {category && <section className="dashboard-summary" aria-labelledby="statistic-detail">
+        <h2 id="statistic-detail">{statistics.find(([, , key]) => key === category)?.[0] ?? 'Statistic details'}</h2>
+        {detail?.key !== `${accessToken}:${category}:${page}` && <p role="status">Loading records…</p>}
+        {detail?.key === `${accessToken}:${category}:${page}` && !detail.data && <p role="alert">Records could not be loaded.</p>}
+        {detail?.key === `${accessToken}:${category}:${page}` && detail.data && <>
+          {detail.data.items.map(item => <article className="account-card" key={item.id}><strong>{item.title}</strong><p>{item.detail}</p></article>)}
+          {detail.data.totalCount === 0 && <p>No records in this category.</p>}
+          <nav aria-label="Statistic pages"><button className="button button-outline" disabled={page === 1} onClick={() => setSearchParams({ category, page: String(page - 1) })}>Previous</button>
+            <span> Page {page} </span><button className="button button-outline" disabled={page * 20 >= detail.data.totalCount} onClick={() => setSearchParams({ category, page: String(page + 1) })}>Next</button></nav>
+          <Link className="text-link" to="/admin">Back to moderation</Link>
+        </>}
+      </section>}
+      {!category && data && accessToken && <ModerationPanel token={accessToken} />}
     </section>
   </>
 }

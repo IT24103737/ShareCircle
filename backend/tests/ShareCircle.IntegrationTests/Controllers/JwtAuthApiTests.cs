@@ -241,6 +241,8 @@ public class JwtAuthApiTests : IClassFixture<DatabaseFixture>, IAsyncLifetime
         Assert.Equal(initialStatus, initial.StatusCode);
         using var initialDashboard = await _client.GetAsync("/api/dashboard/admin");
         Assert.Equal(initialStatus, initialDashboard.StatusCode);
+        using var initialAccounts = await _client.GetAsync("/api/dashboard/admin/registered-accounts");
+        Assert.Equal(initialStatus, initialAccounts.StatusCode);
 
         using var scope = _factory.Services.CreateScope();
         var manager = scope.ServiceProvider.GetRequiredService<UserManager<ApplicationUser>>();
@@ -255,11 +257,28 @@ public class JwtAuthApiTests : IClassFixture<DatabaseFixture>, IAsyncLifetime
         Assert.Equal(changedStatus, changed.StatusCode);
         using var changedDashboard = await _client.GetAsync("/api/dashboard/admin");
         Assert.Equal(changedStatus, changedDashboard.StatusCode);
+        using var changedAccounts = await _client.GetAsync("/api/dashboard/admin/registered-accounts");
+        Assert.Equal(changedStatus, changedAccounts.StatusCode);
         var allowed = isAdmin ? initialDashboard : changedDashboard;
         Assert.True(allowed.Headers.CacheControl?.NoStore);
         var statistics = await allowed.Content.ReadFromJsonAsync<JsonElement>();
         Assert.True(statistics.GetProperty("registeredAccounts").GetInt32() >= 1);
         Assert.True(statistics.GetProperty("verifiedActiveAccounts").GetInt32() >= 1);
+        var accounts = await (isAdmin ? initialAccounts : changedAccounts).Content.ReadFromJsonAsync<JsonElement>();
+        Assert.True(accounts.GetProperty("totalCount").GetInt32() >= 1);
+        if (!isAdmin) foreach (var (category, total) in new[]
+        {
+            ("registered-accounts", "registeredAccounts"), ("verified-accounts", "verifiedActiveAccounts"),
+            ("available-listings", "availableListings"), ("archived-listings", "archivedListings"),
+            ("completed-loans", "completedLoans"), ("completed-donations", "completedDonations"),
+            ("completed-exchanges", "completedExchanges"), ("published-reviews", "publishedReviews")
+        })
+        {
+            using var detail = await _client.GetAsync($"/api/dashboard/admin/{category}");
+            Assert.Equal(HttpStatusCode.OK, detail.StatusCode);
+            var page = await detail.Content.ReadFromJsonAsync<JsonElement>();
+            Assert.Equal(statistics.GetProperty(total).GetInt32(), page.GetProperty("totalCount").GetInt32());
+        }
     }
 
     [Theory]

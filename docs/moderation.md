@@ -2,6 +2,8 @@
 
 Administrators open Administration to view paginated member and listing controls. Each change requires a reason of 3 to 500 characters and records the acting administrator, target, action and UTC time in ModerationActions.
 
+The eight platform statistic cards open paginated admin record lists. Registered accounts includes every account, while Verified active accounts includes accounts that are active with both email and phone verified. Listing, transaction and review lists use the same filters as their dashboard totals. These records require the current Admin role on every request.
+
 Suspending a member disables account access and revokes existing refresh sessions atomically. Reactivation requires the member to log in again. Administrator accounts are protected from suspension through this interface.
 
 Hiding a listing excludes its details, photo and wishlist entry from public access and prevents new requests and approvals. Existing transaction history and handover workflows remain accessible to eligible participants. Owners see a moderation notice in My listings. Owner edits and relisting preserve the moderation flag. Allowing a listing restores eligibility under its existing availability and archive status.
