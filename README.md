@@ -11,6 +11,8 @@ items within their communities.
 The project is under active development. Authentication is integrated into `develop`.
 Category browsing, item listings, one cover photo per listing, search, filters,
 public member profiles, and the wishlist are in progress on `feature/item-listings`.
+The first borrowing request and reservation batch is in progress on the local
+`feature/borrowing` branch, based on the item listing work.
 
 ## Planned Features
 
@@ -112,6 +114,7 @@ See the [test and security checks](docs/authentication.md#verification) for the 
 
 - [Authentication Setup, API, and Security](docs/authentication.md)
 - [Item Listings and Wishlist](docs/item-listings.md)
+- [Borrowing Requests and Reservations](docs/borrowing.md)
 - [Functional Requirements](docs/requirements/functional-requirements.md)
 - [Non-Functional Requirements](docs/requirements/non-functional-requirements.md)
 - [Business Rules](docs/requirements/business-rules.md)

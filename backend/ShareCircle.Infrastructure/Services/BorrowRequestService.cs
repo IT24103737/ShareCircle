@@ -1,0 +1,166 @@
+using System.Linq.Expressions;
+using Microsoft.EntityFrameworkCore;
+using Npgsql;
+using ShareCircle.Application.DTOs.Borrowing;
+using ShareCircle.Application.DTOs.Items;
+using ShareCircle.Application.Interfaces;
+using ShareCircle.Domain.Entities;
+using ShareCircle.Domain.Enums;
+using ShareCircle.Infrastructure.Persistence;
+
+namespace ShareCircle.Infrastructure.Services;
+
+internal sealed class BorrowRequestService(ApplicationDbContext context) : IBorrowRequestService
+{
+    private static readonly Expression<Func<BorrowRequest, BorrowRequestResponse>> Project = request => new(
+        request.Id, request.ListingId, request.Listing.Title, request.Listing.OwnerId,
+        request.BorrowerId, request.StartDate, request.EndDate, request.Status,
+        request.CreatedAt, request.UpdatedAt);
+
+    private static readonly Func<BorrowRequest, BorrowRequestResponse> Map = Project.Compile();
+
+    public async Task<BorrowWriteResult> CreateAsync(Guid borrowerId, CreateBorrowRequest input,
+        CancellationToken cancellationToken)
+    {
+        var today = DateOnly.FromDateTime(DateTime.UtcNow);
+        if (input.ListingId == Guid.Empty || input.StartDate < today || input.EndDate <= input.StartDate)
+        {
+            return new BorrowWriteResult(BorrowWriteStatus.Invalid);
+        }
+
+        var listing = await context.ItemListings.SingleOrDefaultAsync(item =>
+            item.Id == input.ListingId && item.Status == ListingStatus.Available &&
+            item.ListingType == ListingType.Borrow && item.Category.IsActive &&
+            context.Users.Any(owner => owner.Id == item.OwnerId && owner.IsActive &&
+                owner.EmailConfirmed && owner.PhoneNumberConfirmed), cancellationToken);
+        if (listing is null) return new BorrowWriteResult(BorrowWriteStatus.NotFound);
+        if (listing.OwnerId == borrowerId) return new BorrowWriteResult(BorrowWriteStatus.Invalid);
+
+        var request = BorrowRequest.Create(listing.Id, borrowerId, input.StartDate, input.EndDate,
+            DateTimeOffset.UtcNow);
+        request.Listing = listing;
+        context.BorrowRequests.Add(request);
+        return await TrySaveAsync(cancellationToken)
+            ? new BorrowWriteResult(BorrowWriteStatus.Saved, Map(request))
+            : new BorrowWriteResult(BorrowWriteStatus.Conflict);
+    }
+
+    public Task<BorrowRequestPage> GetOutgoingAsync(Guid borrowerId, ListingPageQuery query,
+        CancellationToken cancellationToken)
+    {
+        return ReadPageAsync(context.BorrowRequests.AsNoTracking().Where(request =>
+            request.BorrowerId == borrowerId), query, cancellationToken);
+    }
+
+    public Task<BorrowRequestPage> GetIncomingAsync(Guid ownerId, ListingPageQuery query,
+        CancellationToken cancellationToken)
+    {
+        return ReadPageAsync(context.BorrowRequests.AsNoTracking().Where(request =>
+            request.Listing.OwnerId == ownerId), query, cancellationToken);
+    }
+
+    public async Task<BorrowWriteResult> ApproveAsync(Guid ownerId, Guid requestId,
+        CancellationToken cancellationToken)
+    {
+        await using var transaction = await context.Database.BeginTransactionAsync(cancellationToken);
+        var listingId = await context.BorrowRequests.AsNoTracking()
+            .Where(item => item.Id == requestId && item.Listing.OwnerId == ownerId)
+            .Select(item => item.ListingId).SingleOrDefaultAsync(cancellationToken);
+        if (listingId == Guid.Empty) return new BorrowWriteResult(BorrowWriteStatus.NotFound);
+
+        // Serialize approvals for the same listing before touching request rows.
+        // This also keeps the listing update in the same transaction.
+        await context.ItemListings.FromSql($"""
+            SELECT "ItemListings".*, "ItemListings".xmin
+            FROM "ItemListings" WHERE "Id" = {listingId} FOR UPDATE
+            """).SingleAsync(cancellationToken);
+
+        var request = await FindForOwnerAsync(ownerId, requestId, cancellationToken);
+        if (request is null) return new BorrowWriteResult(BorrowWriteStatus.NotFound);
+        if (request.Status != BorrowRequestStatus.Pending ||
+            request.StartDate < DateOnly.FromDateTime(DateTime.UtcNow) ||
+            request.Listing.Status != ListingStatus.Available ||
+            request.Listing.ListingType != ListingType.Borrow ||
+            !request.Listing.Category.IsActive ||
+            !await context.Users.AnyAsync(user => user.Id == request.BorrowerId && user.IsActive &&
+                user.EmailConfirmed && user.PhoneNumberConfirmed, cancellationToken))
+        {
+            return new BorrowWriteResult(BorrowWriteStatus.Conflict);
+        }
+
+        var now = DateTimeOffset.UtcNow;
+        request.Approve(now);
+        // Touch the listing so a simultaneous archive or availability edit
+        // must pass the same PostgreSQL row-version check as this approval.
+        request.Listing.UpdatedAt = now;
+        if (!await TrySaveAsync(cancellationToken)) return new BorrowWriteResult(BorrowWriteStatus.Conflict);
+        await transaction.CommitAsync(cancellationToken);
+        return new BorrowWriteResult(BorrowWriteStatus.Saved, Map(request));
+    }
+
+    public async Task<BorrowWriteResult> DeclineAsync(Guid ownerId, Guid requestId,
+        CancellationToken cancellationToken)
+    {
+        var request = await FindForOwnerAsync(ownerId, requestId, cancellationToken);
+        if (request is null) return new BorrowWriteResult(BorrowWriteStatus.NotFound);
+        if (!request.Decline(DateTimeOffset.UtcNow)) return new BorrowWriteResult(BorrowWriteStatus.Conflict);
+
+        return await TrySaveAsync(cancellationToken)
+            ? new BorrowWriteResult(BorrowWriteStatus.Saved, Map(request))
+            : new BorrowWriteResult(BorrowWriteStatus.Conflict);
+    }
+
+    public async Task<BorrowWriteResult> CancelAsync(Guid participantId, Guid requestId,
+        CancellationToken cancellationToken)
+    {
+        var request = await context.BorrowRequests.Include(item => item.Listing)
+            .SingleOrDefaultAsync(item => item.Id == requestId &&
+                (item.BorrowerId == participantId || item.Listing.OwnerId == participantId), cancellationToken);
+        if (request is null) return new BorrowWriteResult(BorrowWriteStatus.NotFound);
+        if (!request.Cancel(DateTimeOffset.UtcNow)) return new BorrowWriteResult(BorrowWriteStatus.Conflict);
+
+        return await TrySaveAsync(cancellationToken)
+            ? new BorrowWriteResult(BorrowWriteStatus.Saved, Map(request))
+            : new BorrowWriteResult(BorrowWriteStatus.Conflict);
+    }
+
+    private Task<BorrowRequest?> FindForOwnerAsync(Guid ownerId, Guid requestId,
+        CancellationToken cancellationToken)
+    {
+        return context.BorrowRequests.Include(request => request.Listing)
+            .ThenInclude(listing => listing.Category)
+            .SingleOrDefaultAsync(request => request.Id == requestId &&
+                request.Listing.OwnerId == ownerId, cancellationToken);
+    }
+
+    private static async Task<BorrowRequestPage> ReadPageAsync(IQueryable<BorrowRequest> requests,
+        ListingPageQuery query, CancellationToken cancellationToken)
+    {
+        var count = await requests.CountAsync(cancellationToken);
+        var offset = ((long)query.Page - 1) * query.PageSize;
+        if (offset >= count) return new BorrowRequestPage([], query.Page, query.PageSize, count);
+
+        var items = await requests.OrderByDescending(request => request.CreatedAt)
+            .ThenByDescending(request => request.Id)
+            .Skip((int)offset).Take(query.PageSize).Select(Project).ToListAsync(cancellationToken);
+        return new BorrowRequestPage(items, query.Page, query.PageSize, count);
+    }
+
+    private async Task<bool> TrySaveAsync(CancellationToken cancellationToken)
+    {
+        try
+        {
+            await context.SaveChangesAsync(cancellationToken);
+            return true;
+        }
+        catch (DbUpdateConcurrencyException)
+        {
+            return false;
+        }
+        catch (DbUpdateException error) when (error.InnerException is PostgresException postgres &&
+            postgres.SqlState is PostgresErrorCodes.UniqueViolation or PostgresErrorCodes.ExclusionViolation)
+        {
+            return false;
+        }
+    }
+}

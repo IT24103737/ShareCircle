@@ -11,6 +11,7 @@ using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using ShareCircle.Application.DTOs.Auth;
+using ShareCircle.Application.DTOs.Borrowing;
 using ShareCircle.Application.DTOs.Items;
 using ShareCircle.Application.DTOs.Profiles;
 using ShareCircle.Domain.Constants;
@@ -50,6 +51,8 @@ public sealed class ItemCatalogApiTests : IClassFixture<DatabaseFixture>, IAsync
         await using var context = _database.CreateContext();
         if (_userIds.Count > 0)
         {
+            await context.BorrowRequests.Where(request => _userIds.Contains(request.BorrowerId) ||
+                _userIds.Contains(request.Listing.OwnerId)).ExecuteDeleteAsync();
             await context.ItemListings.Where(listing => _userIds.Contains(listing.OwnerId)).ExecuteDeleteAsync();
             await context.Users.Where(user => _userIds.Contains(user.Id)).ExecuteDeleteAsync();
         }
@@ -447,6 +450,126 @@ public sealed class ItemCatalogApiTests : IClassFixture<DatabaseFixture>, IAsync
         Assert.Equal(HttpStatusCode.NotFound, disabled.StatusCode);
     }
 
+    [Fact]
+    public async Task Borrowing_ValidatesDatesListingAndParticipantsAndKeepsRequestsPrivate()
+    {
+        var (ownerId, ownerClient) = await SignInAsync();
+        var (borrowerId, borrowerClient) = await SignInAsync();
+        var (_, strangerClient) = await SignInAsync();
+        using var owner = ownerClient;
+        using var borrower = borrowerClient;
+        using var stranger = strangerClient;
+        var listing = await CreateListingAsync(owner, Request(await CategoryAsync()));
+        var start = DateOnly.FromDateTime(DateTime.UtcNow).AddDays(2);
+        var input = new CreateBorrowRequest { ListingId = listing.Id, StartDate = start, EndDate = start.AddDays(3) };
+
+        using var guestCreate = await _guest.PostAsJsonAsync("/api/borrowing", input);
+        using var ownCreate = await owner.PostAsJsonAsync("/api/borrowing", input);
+        using var badDates = await borrower.PostAsJsonAsync("/api/borrowing", new CreateBorrowRequest
+        {
+            ListingId = listing.Id, StartDate = start, EndDate = start
+        });
+        Assert.Equal(HttpStatusCode.Unauthorized, guestCreate.StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest, ownCreate.StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest, badDates.StatusCode);
+
+        using var create = await borrower.PostAsJsonAsync("/api/borrowing", input);
+        Assert.Equal(HttpStatusCode.Created, create.StatusCode);
+        var request = await create.Content.ReadFromJsonAsync<BorrowRequestResponse>();
+        Assert.NotNull(request);
+        Assert.Equal(ownerId, request.OwnerId);
+        Assert.Equal(borrowerId, request.BorrowerId);
+        Assert.Equal(BorrowRequestStatus.Pending, request.Status);
+
+        using var duplicate = await borrower.PostAsJsonAsync("/api/borrowing", input);
+        using var strangerApprove = await stranger.PostAsync($"/api/borrowing/{request.Id}/approve", null);
+        Assert.Equal(HttpStatusCode.Conflict, duplicate.StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, strangerApprove.StatusCode);
+
+        var outgoing = await borrower.GetFromJsonAsync<BorrowRequestPage>("/api/borrowing/outgoing");
+        var incoming = await owner.GetFromJsonAsync<BorrowRequestPage>("/api/borrowing/incoming");
+        var strangers = await stranger.GetFromJsonAsync<BorrowRequestPage>("/api/borrowing/incoming");
+        Assert.Equal(request.Id, Assert.Single(outgoing!.Items).Id);
+        Assert.Equal(request.Id, Assert.Single(incoming!.Items).Id);
+        Assert.Empty(strangers!.Items);
+
+        using var decline = await owner.PostAsync($"/api/borrowing/{request.Id}/decline", null);
+        Assert.Equal(HttpStatusCode.OK, decline.StatusCode);
+        Assert.Equal(BorrowRequestStatus.Declined,
+            (await decline.Content.ReadFromJsonAsync<BorrowRequestResponse>())!.Status);
+        using var repeat = await owner.PostAsync($"/api/borrowing/{request.Id}/approve", null);
+        Assert.Equal(HttpStatusCode.Conflict, repeat.StatusCode);
+    }
+
+    [Fact]
+    public async Task Borrowing_ApprovedRangesCannotOverlapAndArchiveWaitsForCancellation()
+    {
+        var (_, ownerClient) = await SignInAsync();
+        var (_, firstClient) = await SignInAsync();
+        var (_, secondClient) = await SignInAsync();
+        using var owner = ownerClient;
+        using var firstBorrower = firstClient;
+        using var secondBorrower = secondClient;
+        var category = await CategoryAsync();
+        var listing = await CreateListingAsync(owner, Request(category));
+        var start = DateOnly.FromDateTime(DateTime.UtcNow).AddDays(3);
+        var first = await CreateBorrowAsync(firstBorrower, listing.Id, start, start.AddDays(3));
+        var overlapping = await CreateBorrowAsync(secondBorrower, listing.Id, start.AddDays(2), start.AddDays(5));
+        var adjacent = await CreateBorrowAsync(secondBorrower, listing.Id, start.AddDays(3), start.AddDays(6));
+
+        await using var staleContext = _database.CreateContext();
+        var staleListing = await staleContext.ItemListings.SingleAsync(item => item.Id == listing.Id);
+        using var firstApproval = await owner.PostAsync($"/api/borrowing/{first.Id}/approve", null);
+        using var conflict = await owner.PostAsync($"/api/borrowing/{overlapping.Id}/approve", null);
+        using var adjacentApproval = await owner.PostAsync($"/api/borrowing/{adjacent.Id}/approve", null);
+        Assert.Equal(HttpStatusCode.OK, firstApproval.StatusCode);
+        Assert.Equal(HttpStatusCode.Conflict, conflict.StatusCode);
+        Assert.Equal(HttpStatusCode.OK, adjacentApproval.StatusCode);
+        staleListing.Status = ListingStatus.Archived;
+        await Assert.ThrowsAsync<DbUpdateConcurrencyException>(() => staleContext.SaveChangesAsync());
+
+        using var archiveBlocked = await owner.DeleteAsync($"{ListingsPath}/{listing.Id}");
+        using var unavailableBlocked = await owner.PutAsJsonAsync($"{ListingsPath}/{listing.Id}",
+            Request(category, available: false));
+        Assert.Equal(HttpStatusCode.Conflict, archiveBlocked.StatusCode);
+        Assert.Equal(HttpStatusCode.Conflict, unavailableBlocked.StatusCode);
+
+        using var cancelFirst = await firstBorrower.PostAsync($"/api/borrowing/{first.Id}/cancel", null);
+        using var cancelAdjacent = await owner.PostAsync($"/api/borrowing/{adjacent.Id}/cancel", null);
+        Assert.Equal(HttpStatusCode.OK, cancelFirst.StatusCode);
+        Assert.Equal(HttpStatusCode.OK, cancelAdjacent.StatusCode);
+        using var archive = await owner.DeleteAsync($"{ListingsPath}/{listing.Id}");
+        Assert.Equal(HttpStatusCode.NoContent, archive.StatusCode);
+    }
+
+    [Fact]
+    public async Task Borrowing_ConcurrentApprovalsAllowOnlyOneOverlappingReservation()
+    {
+        var (_, ownerClient) = await SignInAsync();
+        var (_, firstClient) = await SignInAsync();
+        var (_, secondClient) = await SignInAsync();
+        using var owner = ownerClient;
+        using var firstBorrower = firstClient;
+        using var secondBorrower = secondClient;
+        var listing = await CreateListingAsync(owner, Request(await CategoryAsync()));
+        var start = DateOnly.FromDateTime(DateTime.UtcNow).AddDays(4);
+        var first = await CreateBorrowAsync(firstBorrower, listing.Id, start, start.AddDays(2));
+        var second = await CreateBorrowAsync(secondBorrower, listing.Id, start.AddDays(1), start.AddDays(3));
+
+        var results = await Task.WhenAll(
+            owner.PostAsync($"/api/borrowing/{first.Id}/approve", null),
+            owner.PostAsync($"/api/borrowing/{second.Id}/approve", null));
+        try
+        {
+            Assert.Equal(1, results.Count(response => response.StatusCode == HttpStatusCode.OK));
+            Assert.Equal(1, results.Count(response => response.StatusCode == HttpStatusCode.Conflict));
+        }
+        finally
+        {
+            foreach (var response in results) response.Dispose();
+        }
+    }
+
     private HttpClient CreateClient() => _factory.CreateClient(new WebApplicationFactoryClientOptions
     {
         BaseAddress = new Uri("https://localhost"),
@@ -520,6 +643,17 @@ public sealed class ItemCatalogApiTests : IClassFixture<DatabaseFixture>, IAsync
         var listing = await response.Content.ReadFromJsonAsync<ListingResponse>();
         Assert.NotNull(listing);
         return listing;
+    }
+
+    private static async Task<BorrowRequestResponse> CreateBorrowAsync(HttpClient client, Guid listingId,
+        DateOnly startDate, DateOnly endDate)
+    {
+        using var response = await client.PostAsJsonAsync("/api/borrowing", new CreateBorrowRequest
+        {
+            ListingId = listingId, StartDate = startDate, EndDate = endDate
+        });
+        Assert.Equal(HttpStatusCode.Created, response.StatusCode);
+        return (await response.Content.ReadFromJsonAsync<BorrowRequestResponse>())!;
     }
 
     private static async Task<HttpResponseMessage> UploadPhotoAsync(HttpClient client, string path, byte[] bytes)

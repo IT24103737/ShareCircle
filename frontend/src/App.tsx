@@ -7,6 +7,7 @@ import { VerificationRoute } from './auth/VerificationPage'
 import { AccountLayout, AdminRoute, DashboardPage, GuestRoute, HomePage, NotFoundPage, ProtectedRoute } from './components/SitePages'
 import { DiscoveryPage, ListingDetailPage, ListingEditorPage, MyListingsPage, WishlistPage } from './items/ItemPages'
 import { EditPublicProfilePage, PublicProfilePage } from './profiles/ProfilePages'
+import { BorrowingPage } from './borrowing/BorrowingPage'
 
 export default function App() {
   return (
@@ -29,6 +30,7 @@ export default function App() {
           <Route path="/listings/mine" element={<MyListingsPage />} />
           <Route path="/wishlist" element={<WishlistPage />} />
           <Route path="/profile/edit" element={<EditPublicProfilePage />} />
+          <Route path="/borrowing" element={<BorrowingPage />} />
           <Route path="/listings/:id/edit" element={<ListingEditorPage mode="edit" />} />
           <Route element={<AccountLayout />}>
             <Route path="/dashboard" element={<DashboardPage />} />

@@ -152,6 +152,59 @@ namespace ShareCircle.Infrastructure.Persistence.Migrations
                     b.ToTable("AspNetUserTokens", (string)null);
                 });
 
+            modelBuilder.Entity("ShareCircle.Domain.Entities.BorrowRequest", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("BorrowerId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateOnly>("EndDate")
+                        .HasColumnType("date");
+
+                    b.Property<Guid>("ListingId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateOnly>("StartDate")
+                        .HasColumnType("date");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<uint>("Version")
+                        .IsConcurrencyToken()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("xid")
+                        .HasColumnName("xmin");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("BorrowerId", "CreatedAt", "Id");
+
+                    b.HasIndex("BorrowerId", "ListingId", "StartDate", "EndDate")
+                        .IsUnique()
+                        .HasFilter("\"Status\" IN ('Pending', 'Approved')");
+
+                    b.HasIndex("ListingId", "Status", "StartDate", "EndDate");
+
+                    b.ToTable("BorrowRequests", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_BorrowRequests_DateRange", "\"EndDate\" > \"StartDate\"");
+
+                            t.HasCheckConstraint("CK_BorrowRequests_Status", "\"Status\" IN ('Pending', 'Approved', 'Declined', 'Cancelled')");
+                        });
+                });
+
             modelBuilder.Entity("ShareCircle.Domain.Entities.ItemCategory", b =>
                 {
                     b.Property<Guid>("Id")
@@ -654,6 +707,23 @@ namespace ShareCircle.Infrastructure.Persistence.Migrations
                         .HasForeignKey("UserId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
+                });
+
+            modelBuilder.Entity("ShareCircle.Domain.Entities.BorrowRequest", b =>
+                {
+                    b.HasOne("ShareCircle.Infrastructure.Identity.ApplicationUser", null)
+                        .WithMany()
+                        .HasForeignKey("BorrowerId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("ShareCircle.Domain.Entities.ItemListing", "Listing")
+                        .WithMany()
+                        .HasForeignKey("ListingId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("Listing");
                 });
 
             modelBuilder.Entity("ShareCircle.Domain.Entities.ItemListing", b =>

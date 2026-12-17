@@ -57,6 +57,11 @@
 .listing-photo-editor .field { flex: 1 1 230px; }
 .listing-photo-editor input[type="file"] { width: 100%; padding: 9px; background: #101b16; border: 1px solid var(--line); border-radius: 8px; color: #f2f5ef; }
 .listing-photo-preview { display: block; width: min(100%, 420px); max-height: 320px; object-fit: cover; border-radius: 10px; }
+.borrow-form { display: grid; gap: 14px; margin-top: 27px; padding: 23px; border: 1px solid var(--line); border-radius: 15px; background: var(--surface); }
+.borrow-form h2 { font-size: 22px; margin: 0; }
+.borrow-form p { color: var(--muted); line-height: 1.5; margin: 0; }
+.borrow-form input[type="date"] { width: 100%; min-height: 45px; padding: 10px 12px; background: #101b16; border: 1px solid var(--line); border-radius: 8px; color: #f2f5ef; font: inherit; }
+.borrow-form .button { justify-self: start; }
 
 @media (max-width: 1050px) {
   .listing-filters { grid-template-columns: repeat(3, minmax(0, 1fr)); }

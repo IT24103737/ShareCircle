@@ -27,13 +27,17 @@
 
 ## Borrowing Workflow
 
+The first implemented slice supports `Pending`, `Approved`, `Declined`, and
+`Cancelled` requests. An approved request reserves a date range. The planned
+physical handover and return states below are later work.
+
 Pending -> Approved -> Reserved -> Active -> ReturnPending -> Completed
 
 Requests may also be rejected, cancelled or expired according
 to their current state.
 
-An approved request creates a borrowing transaction.
-The transaction is completed only after return confirmation.
+The planned transaction will be created and completed through the handover
+and return workflow in a later batch.
 
 ## Donation Workflow
 
@@ -59,5 +63,6 @@ and appropriate concurrency protection.
 
 ## Status
 
-Business rules defined.
-Implementation and automated verification pending.
+The initial borrowing request rules, ownership checks, and overlap prevention
+are implemented and covered by PostgreSQL integration tests. Donation,
+exchange, handover, return, and review rules remain pending.

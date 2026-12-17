@@ -1,0 +1,66 @@
+using System.Security.Claims;
+using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Mvc;
+using Microsoft.IdentityModel.JsonWebTokens;
+using ShareCircle.Application.DTOs.Borrowing;
+using ShareCircle.Application.DTOs.Items;
+using ShareCircle.Application.Interfaces;
+
+namespace ShareCircle.API.Controllers;
+
+[ApiController]
+[Authorize]
+[Route("api/borrowing")]
+[ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
+public sealed class BorrowingController(IBorrowRequestService borrowing) : ControllerBase
+{
+    [HttpPost]
+    public async Task<ActionResult<BorrowRequestResponse>> Create([FromBody] CreateBorrowRequest request,
+        CancellationToken cancellationToken)
+    {
+        var result = await borrowing.CreateAsync(UserId, request, cancellationToken);
+        return result.Request is { } created ? StatusCode(StatusCodes.Status201Created, created)
+            : Failure(result.Status);
+    }
+
+    [HttpGet("outgoing")]
+    public async Task<ActionResult<BorrowRequestPage>> Outgoing([FromQuery] ListingPageQuery query,
+        CancellationToken cancellationToken)
+    {
+        return Ok(await borrowing.GetOutgoingAsync(UserId, query, cancellationToken));
+    }
+
+    [HttpGet("incoming")]
+    public async Task<ActionResult<BorrowRequestPage>> Incoming([FromQuery] ListingPageQuery query,
+        CancellationToken cancellationToken)
+    {
+        return Ok(await borrowing.GetIncomingAsync(UserId, query, cancellationToken));
+    }
+
+    [HttpPost("{id:guid}/approve")]
+    public Task<ActionResult<BorrowRequestResponse>> Approve(Guid id, CancellationToken cancellationToken) =>
+        Apply(() => borrowing.ApproveAsync(UserId, id, cancellationToken));
+
+    [HttpPost("{id:guid}/decline")]
+    public Task<ActionResult<BorrowRequestResponse>> Decline(Guid id, CancellationToken cancellationToken) =>
+        Apply(() => borrowing.DeclineAsync(UserId, id, cancellationToken));
+
+    [HttpPost("{id:guid}/cancel")]
+    public Task<ActionResult<BorrowRequestResponse>> Cancel(Guid id, CancellationToken cancellationToken) =>
+        Apply(() => borrowing.CancelAsync(UserId, id, cancellationToken));
+
+    private async Task<ActionResult<BorrowRequestResponse>> Apply(Func<Task<BorrowWriteResult>> action)
+    {
+        var result = await action();
+        return result.Request is { } request ? Ok(request) : Failure(result.Status);
+    }
+
+    private ActionResult Failure(BorrowWriteStatus status) => status switch
+    {
+        BorrowWriteStatus.Invalid => BadRequest(new { Message = "Choose a future date range for another member's available borrowing item." }),
+        BorrowWriteStatus.Conflict => Conflict(new { Message = "This request changed or its dates overlap an approved reservation." }),
+        _ => NotFound()
+    };
+
+    private Guid UserId => Guid.Parse(User.FindFirstValue(JwtRegisteredClaimNames.Sub)!);
+}

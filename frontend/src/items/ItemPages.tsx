@@ -11,6 +11,7 @@ import {
 } from './api'
 import type { Category, ItemCondition, Listing, ListingInput, ListingPage, ListingType } from './api'
 import { prepareListingPhoto } from './photo'
+import { createBorrowRequest } from '../borrowing/api'
 import './items.css'
 
 const listingTypes: ListingType[] = ['Borrow', 'Donate', 'Exchange']
@@ -26,7 +27,7 @@ function ItemHeader() {
     <Brand />
     <nav className="header-actions" aria-label="Main navigation">
       <Link className="header-link" to="/listings">Browse</Link>
-      {status === 'authenticated' ? <><Link className="header-link" to="/listings/mine">My listings</Link><Link className="header-link" to="/wishlist">Wishlist</Link></> : <Link className="header-link" to="/login">Log in</Link>}
+      {status === 'authenticated' ? <><Link className="header-link" to="/listings/mine">My listings</Link><Link className="header-link" to="/borrowing">Requests</Link><Link className="header-link" to="/wishlist">Wishlist</Link></> : <Link className="header-link" to="/login">Log in</Link>}
     </nav>
   </header>
 }
@@ -131,6 +132,8 @@ export function ListingDetailPage() {
   const [error, setError] = useState('')
   const [saved, setSaved] = useState<boolean | null>(null)
   const [saving, setSaving] = useState(false)
+  const [requestBusy, setRequestBusy] = useState(false)
+  const [requestNotice, setRequestNotice] = useState('')
 
   useEffect(() => {
     let active = true
@@ -167,14 +170,41 @@ export function ListingDetailPage() {
     }
   }
 
+  async function requestBorrow(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    if (!accessToken || !listing) return
+    const values = new FormData(event.currentTarget)
+    setRequestBusy(true)
+    setError('')
+    try {
+      await createBorrowRequest(accessToken, {
+        listingId: listing.id,
+        startDate: String(values.get('startDate') ?? ''),
+        endDate: String(values.get('endDate') ?? ''),
+      })
+      setRequestNotice('Borrowing request sent. The owner can now review it.')
+    } catch (cause) {
+      setError(readAuthError(cause, 'Could not send the borrowing request.').messages.join(' '))
+    } finally {
+      setRequestBusy(false)
+    }
+  }
+
   return <ItemShell>
     <Link className="text-link" to="/listings"><ArrowLeft size={16} aria-hidden="true" /> Back to listings</Link>
     {error && <FormMessages errors={[error]} />}
+    {requestNotice && <FormMessages notice={requestNotice} />}
     {!error && !listing && <p role="status">Loading listing…</p>}
     {listing && <article className="listing-detail">
       <div className="listing-detail-mark" aria-hidden="true">{listing.hasPhoto ? <img src={listingPhotoUrl(listing)} alt="" /> : <PackageOpen size={60} />}</div>
       <div><div className="listing-meta"><span className="listing-pill">{listing.listingType}</span><span>{listing.categoryName}</span></div><h1>{listing.title}</h1><p className="listing-lead">{listing.description}</p><dl className="listing-facts"><div><dt>Condition</dt><dd>{label(listing.condition)}</dd></div><div><dt>Availability</dt><dd>{listing.status}</dd></div><div><dt>City</dt><dd>{listing.city}</dd></div><div><dt>Member</dt><dd><Link className="text-link" to={`/members/${listing.ownerId}`}>View public profile</Link></dd></div></dl>
-        {profile?.userId === listing.ownerId ? <Link className="button button-primary" to={`/listings/${listing.id}/edit`}>Edit your listing</Link> : status === 'authenticated' ? <button className="button button-outline" type="button" onClick={() => { void toggleWishlist() }} disabled={saving || saved === null}><Heart size={17} fill={saved ? 'currentColor' : 'none'} aria-hidden="true" /> {saved ? 'Remove from wishlist' : 'Save to wishlist'}</button> : <Link className="button button-outline" to="/login" state={{ from: `/listings/${listing.id}` }}>Log in to save</Link>}
+        {profile?.userId === listing.ownerId ? <Link className="button button-primary" to={`/listings/${listing.id}/edit`}>Edit your listing</Link> : status === 'authenticated' ? <button className="button button-outline" type="button" onClick={() => { void toggleWishlist() }} disabled={saving || saved === null}><Heart size={17} fill={saved ? 'currentColor' : 'none'} aria-hidden="true" /> {saved ? 'Remove from wishlist' : 'Save to wishlist'}</button> : <Link className="button button-outline" to="/login" state={{ from: `/listings/${listing.id}` }}>Log in to {listing.listingType === 'Borrow' ? 'borrow or save' : 'save'}</Link>}
+        {status === 'authenticated' && profile?.userId !== listing.ownerId && listing.listingType === 'Borrow' && listing.status === 'Available' && <form className="borrow-form" onSubmit={requestBorrow}>
+          <h2>Request to borrow</h2><p>Choose a pickup date and a return date. The owner will review your request.</p>
+          <div className="listing-form-row"><div className="field"><label htmlFor="borrow-start">Pickup date</label><input id="borrow-start" name="startDate" type="date" min={new Date().toISOString().slice(0, 10)} required /></div><div className="field"><label htmlFor="borrow-end">Return date</label><input id="borrow-end" name="endDate" type="date" min={new Date().toISOString().slice(0, 10)} required /></div></div>
+          <button className="button button-primary" type="submit" disabled={requestBusy || Boolean(requestNotice)}>{requestBusy ? 'Sending…' : requestNotice ? 'Request sent' : 'Send borrowing request'}</button>
+          {requestNotice && <Link className="text-link" to="/borrowing">View my requests <ArrowRight size={15} aria-hidden="true" /></Link>}
+        </form>}
       </div>
     </article>}
   </ItemShell>

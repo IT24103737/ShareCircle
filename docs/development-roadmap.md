@@ -59,9 +59,9 @@ Optional features must not delay the core application.
 
 ## Day 4 - Core Sharing Workflows
 
-- [ ] Implement borrowing requests
-- [ ] Implement reservation management
-- [ ] Prevent overlapping reservations
+- [x] Implement borrowing requests
+- [x] Implement reservation approval, decline, and cancellation
+- [x] Prevent overlapping approved reservations
 - [ ] Implement handover and return workflows
 - [ ] Implement donation requests
 - [ ] Implement exchange requests

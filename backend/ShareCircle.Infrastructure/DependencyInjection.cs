@@ -42,6 +42,7 @@ public static class DependencyInjection
         services.AddScoped<IRefreshSessionService, RefreshSessionService>();
         services.AddScoped<IItemCatalogService, ItemCatalogService>();
         services.AddScoped<IPublicProfileService, PublicProfileService>();
+        services.AddScoped<IBorrowRequestService, BorrowRequestService>();
 
         // Register Data Protection services
         services.AddDataProtection();

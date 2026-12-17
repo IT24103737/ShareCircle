@@ -8,6 +8,7 @@ import * as api from './auth/api'
 import * as itemsApi from './items/api'
 import * as photo from './items/photo'
 import * as profilesApi from './profiles/api'
+import * as borrowingApi from './borrowing/api'
 
 vi.mock('./auth/api', async (importOriginal) => ({
   ...await importOriginal<typeof api>(),
@@ -49,6 +50,12 @@ vi.mock('./profiles/api', () => ({
   updateMyPublicProfile: vi.fn(),
 }))
 
+vi.mock('./borrowing/api', () => ({
+  createBorrowRequest: vi.fn(),
+  getBorrowRequests: vi.fn(),
+  changeBorrowRequest: vi.fn(),
+}))
+
 const email = 'member@example.test'
 const password = 'Example@123'
 const profile = { userId: 'member', email, firstName: 'Sam', lastName: 'N', roles: ['User'] }
@@ -63,6 +70,11 @@ const listing: itemsApi.Listing = {
 const publicProfile: profilesApi.PublicProfile = {
   userId: 'neighbor', displayName: 'Community Maker', bio: 'I share tools.',
   city: 'Colombo', memberSince: '2026-12-01T00:00:00Z', publicListingCount: 1,
+}
+const borrowRequest: borrowingApi.BorrowRequest = {
+  id: 'request-1', listingId: 'item-1', listingTitle: 'Cordless drill',
+  ownerId: 'member', borrowerId: 'neighbor', startDate: '2027-01-10',
+  endDate: '2027-01-12', status: 'Pending', createdAt: expiresLater(), updatedAt: expiresLater(),
 }
 
 function expiresLater() {
@@ -106,6 +118,8 @@ beforeEach(() => {
   vi.mocked(profilesApi.getPublicProfile).mockResolvedValue(publicProfile)
   vi.mocked(profilesApi.getMyPublicProfile).mockResolvedValue({ ...publicProfile, userId: 'member', displayName: 'ShareCircle member', bio: null, city: null })
   vi.mocked(profilesApi.updateMyPublicProfile).mockResolvedValue({ ...publicProfile, userId: 'member' })
+  vi.mocked(borrowingApi.getBorrowRequests).mockResolvedValue({ items: [], page: 1, pageSize: 20, totalCount: 0 })
+  vi.mocked(borrowingApi.createBorrowRequest).mockResolvedValue(borrowRequest)
 })
 
 describe('ShareCircle browser authentication', () => {
@@ -334,5 +348,37 @@ describe('item discovery and listing management', () => {
     })
     expect(await screen.findByRole('heading', { name: 'Community Maker' })).toBeInTheDocument()
     expect(screen.getByTestId('route')).toHaveTextContent('/members/member')
+  })
+
+  it('sends a borrowing request for an available neighbor item', async () => {
+    vi.mocked(api.refreshBrowserSession).mockResolvedValue({ accessToken: 'restored', accessTokenExpiresAt: expiresLater() })
+    vi.mocked(itemsApi.getListing).mockResolvedValue({ ...listing, ownerId: 'neighbor' })
+    const user = open('/listings/item-1')
+
+    await user.type(await screen.findByLabelText('Pickup date'), '2027-01-10')
+    await user.type(screen.getByLabelText('Return date'), '2027-01-12')
+    await user.click(screen.getByRole('button', { name: 'Send borrowing request' }))
+    await waitFor(() => expect(borrowingApi.createBorrowRequest).toHaveBeenCalledWith('restored', {
+      listingId: 'item-1', startDate: '2027-01-10', endDate: '2027-01-12',
+    }))
+    expect(await screen.findByText('Borrowing request sent. The owner can now review it.')).toBeInTheDocument()
+  })
+
+  it('lets a listing owner approve an incoming request', async () => {
+    vi.mocked(api.refreshBrowserSession).mockResolvedValue({ accessToken: 'restored', accessTokenExpiresAt: expiresLater() })
+    let approved = false
+    vi.mocked(borrowingApi.getBorrowRequests).mockImplementation(async (_token, direction) => {
+      const items = direction === 'incoming' ? [{ ...borrowRequest, status: approved ? 'Approved' as const : 'Pending' as const }] : []
+      return { items, page: 1, pageSize: 20, totalCount: items.length }
+    })
+    vi.mocked(borrowingApi.changeBorrowRequest).mockImplementation(async () => {
+      approved = true
+      return { ...borrowRequest, status: 'Approved' }
+    })
+    const user = open('/borrowing')
+
+    await user.click(await screen.findByRole('button', { name: 'Approve' }))
+    expect(borrowingApi.changeBorrowRequest).toHaveBeenCalledWith('restored', 'request-1', 'approve')
+    expect(await screen.findByText('Approved')).toBeInTheDocument()
   })
 })
