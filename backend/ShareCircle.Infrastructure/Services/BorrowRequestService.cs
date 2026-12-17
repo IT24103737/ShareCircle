@@ -43,6 +43,8 @@ internal sealed class BorrowRequestService(ApplicationDbContext context) : IBorr
             DateTimeOffset.UtcNow);
         request.Listing = listing;
         context.BorrowRequests.Add(request);
+        await NotificationWriter.AddAsync(context, listing.OwnerId, borrowerId,
+            NotificationCategory.Borrowing, $"requested to borrow your {listing.Title}.", cancellationToken);
         return await TrySaveAsync(cancellationToken)
             ? new BorrowWriteResult(BorrowWriteStatus.Saved, Map(request))
             : new BorrowWriteResult(BorrowWriteStatus.Conflict);
@@ -98,6 +100,8 @@ internal sealed class BorrowRequestService(ApplicationDbContext context) : IBorr
         // Touch the listing so a simultaneous archive or availability edit
         // must pass the same PostgreSQL row-version check as this approval.
         request.Listing.UpdatedAt = now;
+        await NotificationWriter.AddAsync(context, request.BorrowerId, ownerId,
+            NotificationCategory.Borrowing, $"approved your request for {request.Listing.Title}.", cancellationToken);
         if (!await TrySaveAsync(cancellationToken)) return new BorrowWriteResult(BorrowWriteStatus.Conflict);
         await transaction.CommitAsync(cancellationToken);
         return new BorrowWriteResult(BorrowWriteStatus.Saved, Map(request));
@@ -109,6 +113,8 @@ internal sealed class BorrowRequestService(ApplicationDbContext context) : IBorr
         var request = await FindForOwnerAsync(ownerId, requestId, cancellationToken);
         if (request is null) return new BorrowWriteResult(BorrowWriteStatus.NotFound);
         if (!request.Decline(DateTimeOffset.UtcNow)) return new BorrowWriteResult(BorrowWriteStatus.Conflict);
+        await NotificationWriter.AddAsync(context, request.BorrowerId, ownerId,
+            NotificationCategory.Borrowing, $"declined your request for {request.Listing.Title}.", cancellationToken);
 
         return await TrySaveAsync(cancellationToken)
             ? new BorrowWriteResult(BorrowWriteStatus.Saved, Map(request))
@@ -127,6 +133,9 @@ internal sealed class BorrowRequestService(ApplicationDbContext context) : IBorr
             (request.Transaction is null || !request.Transaction.Cancel(now)))
             return new BorrowWriteResult(BorrowWriteStatus.Conflict);
         if (!request.Cancel(now)) return new BorrowWriteResult(BorrowWriteStatus.Conflict);
+        var otherId = participantId == request.BorrowerId ? request.Listing.OwnerId : request.BorrowerId;
+        await NotificationWriter.AddAsync(context, otherId, participantId,
+            NotificationCategory.Borrowing, $"cancelled the borrowing request for {request.Listing.Title}.", cancellationToken);
 
         return await TrySaveAsync(cancellationToken)
             ? new BorrowWriteResult(BorrowWriteStatus.Saved, Map(request))
@@ -135,22 +144,26 @@ internal sealed class BorrowRequestService(ApplicationDbContext context) : IBorr
 
     public Task<BorrowWriteResult> ConfirmOwnerHandoverAsync(Guid ownerId, Guid requestId,
         CancellationToken cancellationToken) => TransitionAsync(ownerId, requestId, true,
-        (request, now) => request.Transaction!.ConfirmOwnerHandover(now), cancellationToken);
+        (request, now) => request.Transaction!.ConfirmOwnerHandover(now),
+        "confirmed handover of", cancellationToken);
 
     public Task<BorrowWriteResult> ConfirmBorrowerReceiptAsync(Guid borrowerId, Guid requestId,
         CancellationToken cancellationToken) => TransitionAsync(borrowerId, requestId, false,
-        (request, now) => request.Transaction!.ConfirmBorrowerReceipt(now), cancellationToken);
+        (request, now) => request.Transaction!.ConfirmBorrowerReceipt(now),
+        "confirmed receipt of", cancellationToken);
 
     public Task<BorrowWriteResult> RequestReturnAsync(Guid borrowerId, Guid requestId,
         CancellationToken cancellationToken) => TransitionAsync(borrowerId, requestId, false,
-        (request, now) => request.Transaction!.RequestReturn(now), cancellationToken);
+        (request, now) => request.Transaction!.RequestReturn(now),
+        "started the return of", cancellationToken);
 
     public Task<BorrowWriteResult> ConfirmReturnAsync(Guid ownerId, Guid requestId,
         CancellationToken cancellationToken) => TransitionAsync(ownerId, requestId, true,
-        (request, now) => request.Transaction!.ConfirmReturn(now) && request.Complete(now), cancellationToken);
+        (request, now) => request.Transaction!.ConfirmReturn(now) && request.Complete(now),
+        "confirmed the return of", cancellationToken);
 
     private async Task<BorrowWriteResult> TransitionAsync(Guid actorId, Guid requestId, bool ownerAction,
-        Func<BorrowRequest, DateTimeOffset, bool> transition, CancellationToken cancellationToken)
+        Func<BorrowRequest, DateTimeOffset, bool> transition, string action, CancellationToken cancellationToken)
     {
         var request = await context.BorrowRequests.Include(item => item.Listing).Include(item => item.Transaction)
             .SingleOrDefaultAsync(item => item.Id == requestId &&
@@ -158,6 +171,9 @@ internal sealed class BorrowRequestService(ApplicationDbContext context) : IBorr
         if (request is null) return new BorrowWriteResult(BorrowWriteStatus.NotFound);
         if (request.Status != BorrowRequestStatus.Approved || request.Transaction is null ||
             !transition(request, DateTimeOffset.UtcNow)) return new BorrowWriteResult(BorrowWriteStatus.Conflict);
+        var recipientId = ownerAction ? request.BorrowerId : request.Listing.OwnerId;
+        await NotificationWriter.AddAsync(context, recipientId, actorId,
+            NotificationCategory.Borrowing, $"{action} {request.Listing.Title}.", cancellationToken);
 
         return await TrySaveAsync(cancellationToken)
             ? new BorrowWriteResult(BorrowWriteStatus.Saved, Map(request))

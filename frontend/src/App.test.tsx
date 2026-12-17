@@ -11,6 +11,7 @@ import * as profilesApi from './profiles/api'
 import * as borrowingApi from './borrowing/api'
 import * as donationsApi from './donations/api'
 import * as exchangesApi from './exchanges/api'
+import * as notificationsApi from './notifications/api'
 
 vi.mock('./auth/api', async (importOriginal) => ({
   ...await importOriginal<typeof api>(),
@@ -69,6 +70,12 @@ vi.mock('./exchanges/api', () => ({
   createExchangeRequest: vi.fn(),
   getExchangeRequests: vi.fn(),
   changeExchangeRequest: vi.fn(),
+}))
+
+vi.mock('./notifications/api', () => ({
+  getNotifications: vi.fn(),
+  markNotificationsSeen: vi.fn(),
+  markCategoryRead: vi.fn(),
 }))
 
 const email = 'member@example.test'
@@ -152,6 +159,11 @@ beforeEach(() => {
   vi.mocked(exchangesApi.getMyExchangeOffers).mockResolvedValue([])
   vi.mocked(exchangesApi.getExchangeRequests).mockResolvedValue({ items: [], page: 1, pageSize: 20, totalCount: 0 })
   vi.mocked(exchangesApi.createExchangeRequest).mockResolvedValue(exchangeRequest)
+  vi.mocked(notificationsApi.getNotifications).mockResolvedValue({
+    borrowingUnread: 0, donationsUnread: 0, exchangesUnread: 0, items: [],
+  })
+  vi.mocked(notificationsApi.markNotificationsSeen).mockResolvedValue(undefined)
+  vi.mocked(notificationsApi.markCategoryRead).mockResolvedValue(undefined)
 })
 
 describe('ShareCircle browser authentication', () => {
@@ -489,5 +501,20 @@ describe('item discovery and listing management', () => {
     await user.click(await screen.findByRole('button', { name: 'Confirm swap' }))
     expect(exchangesApi.changeExchangeRequest).toHaveBeenCalledWith('restored', 'exchange-1', 'confirm')
     expect(await screen.findByText('You confirmed; waiting for the other member')).toBeInTheDocument()
+  })
+
+  it('shows a request dot and a bottom-right activity message without a refresh', async () => {
+    vi.mocked(api.refreshBrowserSession).mockResolvedValue({ accessToken: 'restored', accessTokenExpiresAt: expiresLater() })
+    vi.mocked(notificationsApi.getNotifications).mockResolvedValue({
+      borrowingUnread: 1, donationsUnread: 0, exchangesUnread: 0,
+      items: [{ id: 'notice-1', category: 'Borrowing', message: 'A member requested to borrow your drill.',
+        targetPath: '/borrowing', createdAt: expiresLater(), seen: false }],
+    })
+    const user = open('/listings')
+    expect(await screen.findByLabelText('1 unread borrowing updates')).toBeInTheDocument()
+    expect(await screen.findByText('A member requested to borrow your drill.')).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'View request' }))
+    expect(screen.getByTestId('route')).toHaveTextContent('/borrowing')
+    await waitFor(() => expect(notificationsApi.markCategoryRead).toHaveBeenCalledWith('restored', 'Borrowing'))
   })
 })

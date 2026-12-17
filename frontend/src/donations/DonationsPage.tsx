@@ -5,6 +5,7 @@ import { readAuthError } from '../auth/api'
 import { useAuth } from '../auth/session'
 import { FormMessages } from '../components/AuthLayout'
 import { ItemShell, PageNav } from '../items/ItemPages'
+import { useNotifications } from '../notifications/session'
 import { changeDonationRequest, getDonationRequests } from './api'
 import type { DonationAction, DonationRequest, DonationRequestPage } from './api'
 import '../borrowing/borrowing.css'
@@ -16,6 +17,7 @@ function pageFrom(value: string | null) {
 
 export function DonationsPage() {
   const { accessToken } = useAuth()
+  const { revision } = useNotifications()
   const [searchParams] = useSearchParams()
   const outgoingPage = pageFrom(searchParams.get('outgoingPage'))
   const incomingPage = pageFrom(searchParams.get('incomingPage'))
@@ -35,7 +37,7 @@ export function DonationsPage() {
       if (active) setError(readAuthError(cause, 'Donation requests could not be loaded.').messages.join(' '))
     })
     return () => { active = false }
-  }, [accessToken, outgoingPage, incomingPage])
+  }, [accessToken, outgoingPage, incomingPage, revision])
 
   async function act(id: string, action: DonationAction) {
     if (!accessToken) return

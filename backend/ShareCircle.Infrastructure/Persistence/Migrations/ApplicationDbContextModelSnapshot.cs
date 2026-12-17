@@ -563,6 +563,57 @@ namespace ShareCircle.Infrastructure.Persistence.Migrations
                     b.ToTable("ListingPhotos", (string)null);
                 });
 
+            modelBuilder.Entity("ShareCircle.Domain.Entities.MemberNotification", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("ActorId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Category")
+                        .IsRequired()
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("Message")
+                        .IsRequired()
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)");
+
+                    b.Property<DateTimeOffset?>("ReadAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid>("RecipientId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTimeOffset?>("SeenAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("TargetPath")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ActorId");
+
+                    b.HasIndex("RecipientId", "Category")
+                        .HasFilter("\"ReadAt\" IS NULL");
+
+                    b.HasIndex("RecipientId", "CreatedAt", "Id");
+
+                    b.ToTable("MemberNotifications", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_MemberNotifications_Category", "\"Category\" IN ('Borrowing', 'Donations', 'Exchanges')");
+                        });
+                });
+
             modelBuilder.Entity("ShareCircle.Domain.Entities.OnboardingSession", b =>
                 {
                     b.Property<Guid>("Id")
@@ -986,6 +1037,21 @@ namespace ShareCircle.Infrastructure.Persistence.Migrations
                         .WithOne("Photo")
                         .HasForeignKey("ShareCircle.Domain.Entities.ListingPhoto", "ListingId")
                         .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("ShareCircle.Domain.Entities.MemberNotification", b =>
+                {
+                    b.HasOne("ShareCircle.Infrastructure.Identity.ApplicationUser", null)
+                        .WithMany()
+                        .HasForeignKey("ActorId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("ShareCircle.Infrastructure.Identity.ApplicationUser", null)
+                        .WithMany()
+                        .HasForeignKey("RecipientId")
+                        .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
                 });
 

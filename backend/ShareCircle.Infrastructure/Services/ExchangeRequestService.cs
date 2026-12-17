@@ -40,6 +40,9 @@ internal sealed class ExchangeRequestService(ApplicationDbContext context) : IEx
 
         var request = ExchangeRequest.Create(requested, offered, requesterId, DateTimeOffset.UtcNow);
         context.ExchangeRequests.Add(request);
+        await NotificationWriter.AddAsync(context, requested.OwnerId, requesterId,
+            NotificationCategory.Exchanges,
+            $"offered {offered.Title} in exchange for your {requested.Title}.", cancellationToken);
         return await SaveResultAsync(request, cancellationToken);
     }
 
@@ -82,6 +85,9 @@ internal sealed class ExchangeRequestService(ApplicationDbContext context) : IEx
         request.RequestedListing.UpdatedAt = now;
         request.OfferedListing.Status = ListingStatus.Unavailable;
         request.OfferedListing.UpdatedAt = now;
+        await NotificationWriter.AddAsync(context, request.RequesterId, ownerId,
+            NotificationCategory.Exchanges,
+            $"approved your exchange for {request.RequestedListing.Title}.", cancellationToken);
         if (!await TrySaveAsync(cancellationToken)) return new ExchangeWriteResult(ExchangeWriteStatus.Conflict);
         await transaction.CommitAsync(cancellationToken);
         return new ExchangeWriteResult(ExchangeWriteStatus.Saved, Map(request));
@@ -93,6 +99,9 @@ internal sealed class ExchangeRequestService(ApplicationDbContext context) : IEx
         var request = await FindForOwnerAsync(ownerId, requestId, cancellationToken);
         if (request is null) return new ExchangeWriteResult(ExchangeWriteStatus.NotFound);
         if (!request.Decline(DateTimeOffset.UtcNow)) return new ExchangeWriteResult(ExchangeWriteStatus.Conflict);
+        await NotificationWriter.AddAsync(context, request.RequesterId, ownerId,
+            NotificationCategory.Exchanges,
+            $"declined your exchange for {request.RequestedListing.Title}.", cancellationToken);
         return await SaveResultAsync(request, cancellationToken);
     }
 
@@ -111,6 +120,10 @@ internal sealed class ExchangeRequestService(ApplicationDbContext context) : IEx
             request.OfferedListing.Status = ListingStatus.Available;
             request.OfferedListing.UpdatedAt = now;
         }
+        var otherId = participantId == request.RequesterId ? request.RequestedListing.OwnerId : request.RequesterId;
+        await NotificationWriter.AddAsync(context, otherId, participantId,
+            NotificationCategory.Exchanges,
+            $"cancelled the exchange for {request.RequestedListing.Title}.", cancellationToken);
         return await SaveResultAsync(request, cancellationToken);
     }
 
@@ -126,6 +139,10 @@ internal sealed class ExchangeRequestService(ApplicationDbContext context) : IEx
             request.RequestedListing.Archive(now);
             request.OfferedListing.Archive(now);
         }
+        var otherId = participantId == request.RequesterId ? request.RequestedListing.OwnerId : request.RequesterId;
+        await NotificationWriter.AddAsync(context, otherId, participantId,
+            NotificationCategory.Exchanges,
+            $"confirmed the exchange for {request.RequestedListing.Title}.", cancellationToken);
         return await SaveResultAsync(request, cancellationToken);
     }
 

@@ -32,6 +32,8 @@ internal sealed class DonationRequestService(ApplicationDbContext context) : IDo
 
         var request = DonationRequest.Create(listing, recipientId, DateTimeOffset.UtcNow);
         context.DonationRequests.Add(request);
+        await NotificationWriter.AddAsync(context, listing.OwnerId, recipientId,
+            NotificationCategory.Donations, $"requested your {listing.Title} donation.", cancellationToken);
         return await TrySaveAsync(cancellationToken)
             ? new DonationWriteResult(DonationWriteStatus.Saved, Map(request))
             : new DonationWriteResult(DonationWriteStatus.Conflict);
@@ -73,6 +75,8 @@ internal sealed class DonationRequestService(ApplicationDbContext context) : IDo
         request.Approve(now);
         request.Listing.Status = ListingStatus.Unavailable;
         request.Listing.UpdatedAt = now;
+        await NotificationWriter.AddAsync(context, request.RecipientId, ownerId,
+            NotificationCategory.Donations, $"approved your request for {request.Listing.Title}.", cancellationToken);
         if (!await TrySaveAsync(cancellationToken)) return new DonationWriteResult(DonationWriteStatus.Conflict);
         await transaction.CommitAsync(cancellationToken);
         return new DonationWriteResult(DonationWriteStatus.Saved, Map(request));
@@ -84,6 +88,8 @@ internal sealed class DonationRequestService(ApplicationDbContext context) : IDo
         var request = await FindForOwnerAsync(ownerId, requestId, cancellationToken);
         if (request is null) return new DonationWriteResult(DonationWriteStatus.NotFound);
         if (!request.Decline(DateTimeOffset.UtcNow)) return new DonationWriteResult(DonationWriteStatus.Conflict);
+        await NotificationWriter.AddAsync(context, request.RecipientId, ownerId,
+            NotificationCategory.Donations, $"declined your request for {request.Listing.Title}.", cancellationToken);
         return await SaveResultAsync(request, cancellationToken);
     }
 
@@ -102,6 +108,9 @@ internal sealed class DonationRequestService(ApplicationDbContext context) : IDo
             request.Listing.Status = ListingStatus.Available;
             request.Listing.UpdatedAt = now;
         }
+        var otherId = participantId == request.RecipientId ? request.Listing.OwnerId : request.RecipientId;
+        await NotificationWriter.AddAsync(context, otherId, participantId,
+            NotificationCategory.Donations, $"cancelled the donation request for {request.Listing.Title}.", cancellationToken);
         return await SaveResultAsync(request, cancellationToken);
     }
 
@@ -111,6 +120,8 @@ internal sealed class DonationRequestService(ApplicationDbContext context) : IDo
         var request = await FindForOwnerAsync(ownerId, requestId, cancellationToken);
         if (request is null) return new DonationWriteResult(DonationWriteStatus.NotFound);
         if (!request.ConfirmHandover(DateTimeOffset.UtcNow)) return new DonationWriteResult(DonationWriteStatus.Conflict);
+        await NotificationWriter.AddAsync(context, request.RecipientId, ownerId,
+            NotificationCategory.Donations, $"confirmed handover of {request.Listing.Title}.", cancellationToken);
         return await SaveResultAsync(request, cancellationToken);
     }
 
@@ -123,6 +134,8 @@ internal sealed class DonationRequestService(ApplicationDbContext context) : IDo
         var now = DateTimeOffset.UtcNow;
         if (!request.Complete(now)) return new DonationWriteResult(DonationWriteStatus.Conflict);
         request.Listing.Archive(now);
+        await NotificationWriter.AddAsync(context, request.Listing.OwnerId, recipientId,
+            NotificationCategory.Donations, $"confirmed receipt of {request.Listing.Title}.", cancellationToken);
         return await SaveResultAsync(request, cancellationToken);
     }
 

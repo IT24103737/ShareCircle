@@ -10,10 +10,12 @@ import { EditPublicProfilePage, PublicProfilePage } from './profiles/ProfilePage
 import { BorrowingPage } from './borrowing/BorrowingPage'
 import { DonationsPage } from './donations/DonationsPage'
 import { ExchangesPage } from './exchanges/ExchangesPage'
+import { NotificationProvider } from './notifications/NotificationProvider'
 
 export default function App() {
   return (
     <AuthProvider>
+      <NotificationProvider>
       <Routes>
         <Route path="/" element={<HomePage />} />
         <Route path="/listings" element={<DiscoveryPage />} />
@@ -43,6 +45,7 @@ export default function App() {
         </Route>
         <Route path="*" element={<NotFoundPage />} />
       </Routes>
+      </NotificationProvider>
     </AuthProvider>
   )
 }

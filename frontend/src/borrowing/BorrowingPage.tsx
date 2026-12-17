@@ -5,6 +5,7 @@ import { readAuthError } from '../auth/api'
 import { useAuth } from '../auth/session'
 import { FormMessages } from '../components/AuthLayout'
 import { ItemShell, PageNav } from '../items/ItemPages'
+import { useNotifications } from '../notifications/session'
 import { changeBorrowRequest, getBorrowRequests } from './api'
 import type { BorrowAction, BorrowRequest, BorrowRequestPage } from './api'
 import './borrowing.css'
@@ -16,6 +17,7 @@ function pageFrom(value: string | null) {
 
 export function BorrowingPage() {
   const { accessToken } = useAuth()
+  const { revision } = useNotifications()
   const [searchParams] = useSearchParams()
   const outgoingPage = pageFrom(searchParams.get('outgoingPage'))
   const incomingPage = pageFrom(searchParams.get('incomingPage'))
@@ -37,7 +39,7 @@ export function BorrowingPage() {
       })
     }
     return () => { active = false }
-  }, [accessToken, outgoingPage, incomingPage])
+  }, [accessToken, outgoingPage, incomingPage, revision])
 
   async function act(id: string, action: BorrowAction) {
     if (!accessToken) return

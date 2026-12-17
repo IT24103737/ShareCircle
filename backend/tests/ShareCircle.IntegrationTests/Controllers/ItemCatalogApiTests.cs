@@ -14,6 +14,7 @@ using ShareCircle.Application.DTOs.Auth;
 using ShareCircle.Application.DTOs.Borrowing;
 using ShareCircle.Application.DTOs.Donations;
 using ShareCircle.Application.DTOs.Exchanges;
+using ShareCircle.Application.DTOs.Notifications;
 using ShareCircle.Application.DTOs.Items;
 using ShareCircle.Application.DTOs.Profiles;
 using ShareCircle.Domain.Constants;
@@ -53,6 +54,8 @@ public sealed class ItemCatalogApiTests : IClassFixture<DatabaseFixture>, IAsync
         await using var context = _database.CreateContext();
         if (_userIds.Count > 0)
         {
+            await context.MemberNotifications.Where(item => _userIds.Contains(item.RecipientId) ||
+                _userIds.Contains(item.ActorId)).ExecuteDeleteAsync();
             await context.ExchangeRequests.Where(request => _userIds.Contains(request.RequesterId) ||
                 _userIds.Contains(request.RequestedListing.OwnerId)).ExecuteDeleteAsync();
             await context.DonationRequests.Where(request => _userIds.Contains(request.RecipientId) ||
@@ -761,6 +764,45 @@ public sealed class ItemCatalogApiTests : IClassFixture<DatabaseFixture>, IAsync
         var replacement = await CreateExchangeAsync(requester, wanted.Id, offered.Id);
         using var replacementApproval = await owner.PostAsync($"/api/exchanges/{replacement.Id}/approve", null);
         Assert.Equal(HttpStatusCode.OK, replacementApproval.StatusCode);
+    }
+
+    [Fact]
+    public async Task Notifications_ArePrivatePersistentAndMarkedReadByCategory()
+    {
+        var (_, ownerClient) = await SignInAsync();
+        var (_, borrowerClient) = await SignInAsync();
+        using var owner = ownerClient;
+        using var borrower = borrowerClient;
+        var listing = await CreateListingAsync(owner, Request(await CategoryAsync()));
+        var start = DateOnly.FromDateTime(DateTime.UtcNow).AddDays(3);
+        var request = await CreateBorrowAsync(borrower, listing.Id, start, start.AddDays(2));
+
+        using var anonymous = await _guest.GetAsync("/api/notifications");
+        Assert.Equal(HttpStatusCode.Unauthorized, anonymous.StatusCode);
+        var ownerSnapshot = await owner.GetFromJsonAsync<NotificationSnapshot>("/api/notifications");
+        var borrowerSnapshot = await borrower.GetFromJsonAsync<NotificationSnapshot>("/api/notifications");
+        Assert.Equal(1, ownerSnapshot!.BorrowingUnread);
+        Assert.Empty(borrowerSnapshot!.Items);
+        var notification = Assert.Single(ownerSnapshot.Items);
+        Assert.Contains("requested to borrow your", notification.Message);
+        Assert.DoesNotContain('@', notification.Message);
+        Assert.False(notification.Seen);
+
+        using var anotherUserSeen = await borrower.PostAsJsonAsync("/api/notifications/seen",
+            new MarkNotificationsSeenRequest([notification.Id]));
+        Assert.Equal(HttpStatusCode.NoContent, anotherUserSeen.StatusCode);
+        Assert.False(Assert.Single((await owner.GetFromJsonAsync<NotificationSnapshot>("/api/notifications"))!.Items).Seen);
+        using var ownerSeen = await owner.PostAsJsonAsync("/api/notifications/seen",
+            new MarkNotificationsSeenRequest([notification.Id]));
+        Assert.Equal(HttpStatusCode.NoContent, ownerSeen.StatusCode);
+        Assert.True(Assert.Single((await owner.GetFromJsonAsync<NotificationSnapshot>("/api/notifications"))!.Items).Seen);
+
+        using var approved = await owner.PostAsync($"/api/borrowing/{request.Id}/approve", null);
+        Assert.Equal(HttpStatusCode.OK, approved.StatusCode);
+        Assert.Equal(1, (await borrower.GetFromJsonAsync<NotificationSnapshot>("/api/notifications"))!.BorrowingUnread);
+        using var read = await owner.PostAsync("/api/notifications/read/Borrowing", null);
+        Assert.Equal(HttpStatusCode.NoContent, read.StatusCode);
+        Assert.Equal(0, (await owner.GetFromJsonAsync<NotificationSnapshot>("/api/notifications"))!.BorrowingUnread);
     }
 
     private HttpClient CreateClient() => _factory.CreateClient(new WebApplicationFactoryClientOptions
