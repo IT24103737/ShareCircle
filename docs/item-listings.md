@@ -20,6 +20,10 @@ the [README](../README.md#local-setup). The frontend is at
    **ShareCircle member** and hides the optional text.
 6. Open another user's public listing and choose **Save to wishlist**. Your
    own listings cannot be saved to your wishlist.
+7. In **My listings**, archive an item you still own, then choose **Relist**.
+   The same listing, details, and cover photo become public again. Items
+   transferred through a completed donation or exchange cannot be relisted by
+   the former owner.
 
 After pulling backend changes or applying the migrations, restart the API
 PowerShell process with **Ctrl+C**, then run
@@ -41,6 +45,7 @@ repository root. Keep the terminal open while using the frontend.
 | POST | `/api/listings` | Signed in | Create a listing |
 | PUT | `/api/listings/{id}` | Owner | Edit a listing |
 | DELETE | `/api/listings/{id}` | Owner | Archive a listing |
+| POST | `/api/listings/{id}/restore` | Owner | Relist an owner-archived item |
 | PUT | `/api/listings/{id}/photo` | Owner | Upload or replace a PNG cover photo |
 | DELETE | `/api/listings/{id}/photo` | Owner | Remove the cover photo |
 | GET | `/api/wishlist` | Signed in | View saved public listings |
@@ -60,6 +65,10 @@ private contact details. Archived listings, inactive categories, and disabled
 or unverified owners are excluded from public results. Wishlist pages apply the
 same public visibility rule. Database constraints prevent duplicate wishlist
 entries. Listing edits and photo changes use PostgreSQL row concurrency checks.
+Owner listing results identify whether an archived item can be relisted.
+The API checks completed donation and exchange records before restoration, so
+transferred items stay archived under the former owner. An inactive category
+also blocks relisting until the category is active again.
 
 Public profile responses contain only the member's chosen display name, bio,
 city, join date, and public listing count. Registration name, email, phone,

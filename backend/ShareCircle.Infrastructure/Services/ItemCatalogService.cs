@@ -73,10 +73,31 @@ internal sealed class ItemCatalogService(ApplicationDbContext context) : IItemCa
             .Select(ProjectListing).SingleOrDefaultAsync(cancellationToken);
     }
 
-    public Task<ListingPage> GetOwnerListingsAsync(Guid ownerId, ListingPageQuery query, CancellationToken cancellationToken)
+    public async Task<ListingPage> GetOwnerListingsAsync(Guid ownerId, ListingPageQuery query, CancellationToken cancellationToken)
     {
-        return ReadPageAsync(context.ItemListings.AsNoTracking().Where(listing => listing.OwnerId == ownerId),
+        var page = await ReadPageAsync(context.ItemListings.AsNoTracking().Where(listing => listing.OwnerId == ownerId),
             query, cancellationToken);
+        var archivedIds = page.Items.Where(item => item.Status == ListingStatus.Archived)
+            .Select(item => item.Id).ToArray();
+        if (archivedIds.Length == 0) return page;
+
+        var donatedIds = await context.DonationRequests.AsNoTracking()
+            .Where(request => archivedIds.Contains(request.ListingId) &&
+                request.Status == DonationRequestStatus.Completed)
+            .Select(request => request.ListingId).ToListAsync(cancellationToken);
+        var exchangedPairs = await context.ExchangeRequests.AsNoTracking()
+            .Where(request => request.Status == ExchangeRequestStatus.Completed &&
+                (archivedIds.Contains(request.RequestedListingId) || archivedIds.Contains(request.OfferedListingId)))
+            .Select(request => new { request.RequestedListingId, request.OfferedListingId })
+            .ToListAsync(cancellationToken);
+        var transferredIds = donatedIds.ToHashSet();
+        foreach (var pair in exchangedPairs)
+        {
+            transferredIds.Add(pair.RequestedListingId);
+            transferredIds.Add(pair.OfferedListingId);
+        }
+        return page with { Items = page.Items.Select(item => item with
+            { CanRestore = !transferredIds.Contains(item.Id) }).ToArray() };
     }
 
     public Task<ListingPage> GetWishlistAsync(Guid userId, ListingPageQuery query, CancellationToken cancellationToken)
@@ -242,6 +263,28 @@ internal sealed class ItemCatalogService(ApplicationDbContext context) : IItemCa
         }
 
         listing.Archive(DateTimeOffset.UtcNow);
+        return await TrySaveAsync(cancellationToken) ? ListingWriteStatus.Saved : ListingWriteStatus.Conflict;
+    }
+
+    public async Task<ListingWriteStatus> RestoreAsync(Guid ownerId, Guid id, CancellationToken cancellationToken)
+    {
+        var listing = await FindOwnedListingAsync(ownerId, id, cancellationToken);
+        if (listing is null) return ListingWriteStatus.NotFound;
+        if (listing.Status == ListingStatus.Available) return ListingWriteStatus.Saved;
+        if (listing.Status != ListingStatus.Archived) return ListingWriteStatus.Conflict;
+        if (!await context.ItemCategories.AnyAsync(category => category.Id == listing.CategoryId &&
+            category.IsActive, cancellationToken)) return ListingWriteStatus.InvalidCategory;
+
+        // A completed donation or exchange transferred ownership of the item.
+        // Its historical listing must never become available under the old owner.
+        if (await context.DonationRequests.AnyAsync(request => request.ListingId == id &&
+            request.Status == DonationRequestStatus.Completed, cancellationToken) ||
+            await context.ExchangeRequests.AnyAsync(request =>
+                (request.RequestedListingId == id || request.OfferedListingId == id) &&
+                request.Status == ExchangeRequestStatus.Completed, cancellationToken))
+            return ListingWriteStatus.Transferred;
+
+        listing.Restore(DateTimeOffset.UtcNow);
         return await TrySaveAsync(cancellationToken) ? ListingWriteStatus.Saved : ListingWriteStatus.Conflict;
     }
 

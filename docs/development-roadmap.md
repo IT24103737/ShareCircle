@@ -62,16 +62,16 @@ Optional features must not delay the core application.
 - [x] Implement borrowing requests
 - [x] Implement reservation approval, decline, and cancellation
 - [x] Prevent overlapping approved reservations
-- [ ] Implement handover and return workflows
-- [ ] Implement donation requests
-- [ ] Implement exchange requests
-- [ ] Integrate transaction interfaces
-- [ ] Test transaction workflows
+- [x] Implement handover and return workflows
+- [x] Implement donation requests
+- [x] Implement exchange requests
+- [x] Integrate transaction interfaces
+- [x] Test transaction workflows
 
 ## Day 5 - Community Features
 
 - [ ] Implement messaging
-- [ ] Implement notifications
+- [x] Implement notifications
 - [ ] Implement reviews
 - [x] Implement wishlist
 - [ ] Implement user dashboard

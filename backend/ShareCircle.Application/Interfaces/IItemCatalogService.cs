@@ -17,6 +17,7 @@ public interface IItemCatalogService
     Task<ListingWriteResult> UpdateAsync(Guid ownerId, Guid id, ListingRequest request, CancellationToken cancellationToken);
 
     Task<ListingWriteStatus> ArchiveAsync(Guid ownerId, Guid id, CancellationToken cancellationToken);
+    Task<ListingWriteStatus> RestoreAsync(Guid ownerId, Guid id, CancellationToken cancellationToken);
 
     Task<ListingPage> GetWishlistAsync(Guid userId, ListingPageQuery query, CancellationToken cancellationToken);
 

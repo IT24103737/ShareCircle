@@ -202,6 +202,41 @@ public sealed class ItemCatalogApiTests : IClassFixture<DatabaseFixture>, IAsync
     }
 
     [Fact]
+    public async Task Listings_OwnerCanRestoreArchivedListingWithItsPhoto()
+    {
+        var (_, ownerClient) = await SignInAsync();
+        var (_, otherClient) = await SignInAsync();
+        using var owner = ownerClient;
+        using var other = otherClient;
+        var listing = await CreateListingAsync(owner, Request(await CategoryAsync(), "Relistable item"));
+        var path = $"{ListingsPath}/{listing.Id}";
+        using var unavailable = await owner.PutAsJsonAsync(path, Request(listing.CategoryId, "Relistable item", available: false));
+        Assert.Equal(HttpStatusCode.OK, unavailable.StatusCode);
+        using var cannotRestoreUnavailable = await owner.PostAsync($"{path}/restore", null);
+        Assert.Equal(HttpStatusCode.Conflict, cannotRestoreUnavailable.StatusCode);
+        using var available = await owner.PutAsJsonAsync(path, Request(listing.CategoryId, "Relistable item"));
+        Assert.Equal(HttpStatusCode.OK, available.StatusCode);
+        using var photo = await UploadPhotoAsync(owner, $"{path}/photo", PngWithMetadata());
+        Assert.Equal(HttpStatusCode.NoContent, photo.StatusCode);
+        using var archive = await owner.DeleteAsync(path);
+        Assert.Equal(HttpStatusCode.NoContent, archive.StatusCode);
+
+        using var strangerRestore = await other.PostAsync($"{path}/restore", null);
+        Assert.Equal(HttpStatusCode.NotFound, strangerRestore.StatusCode);
+        using var restore = await owner.PostAsync($"{path}/restore", null);
+        Assert.Equal(HttpStatusCode.NoContent, restore.StatusCode);
+        using var repeat = await owner.PostAsync($"{path}/restore", null);
+        Assert.Equal(HttpStatusCode.NoContent, repeat.StatusCode);
+        var ownerPage = await owner.GetFromJsonAsync<ListingPage>($"{ListingsPath}/mine");
+        Assert.True(Assert.Single(ownerPage!.Items).CanRestore);
+        var publicListing = await _guest.GetFromJsonAsync<ListingResponse>(path);
+        Assert.Equal(ListingStatus.Available, publicListing!.Status);
+        Assert.True(publicListing.HasPhoto);
+        using var publicPhoto = await _guest.GetAsync($"{path}/photo");
+        Assert.Equal(HttpStatusCode.OK, publicPhoto.StatusCode);
+    }
+
+    [Fact]
     public async Task Listings_SearchUsesLiteralCaseInsensitiveTextAndFiltersAndPaginates()
     {
         var (_, client) = await SignInAsync();
@@ -668,6 +703,10 @@ public sealed class ItemCatalogApiTests : IClassFixture<DatabaseFixture>, IAsync
             (await receipt.Content.ReadFromJsonAsync<DonationRequestResponse>())!.Status);
         using var noLongerPublic = await _guest.GetAsync($"{ListingsPath}/{listing.Id}");
         Assert.Equal(HttpStatusCode.NotFound, noLongerPublic.StatusCode);
+        using var transferredRestore = await owner.PostAsync($"{ListingsPath}/{listing.Id}/restore", null);
+        Assert.Equal(HttpStatusCode.Conflict, transferredRestore.StatusCode);
+        var ownerDonations = await owner.GetFromJsonAsync<ListingPage>($"{ListingsPath}/mine");
+        Assert.False(Assert.Single(ownerDonations!.Items).CanRestore);
         using var cannotApproveAfterCompletion = await owner.PostAsync($"/api/donations/{competing.Id}/approve", null);
         Assert.Equal(HttpStatusCode.Conflict, cannotApproveAfterCompletion.StatusCode);
     }
@@ -740,6 +779,12 @@ public sealed class ItemCatalogApiTests : IClassFixture<DatabaseFixture>, IAsync
         using var offeredGone = await _guest.GetAsync($"{ListingsPath}/{offered.Id}");
         Assert.Equal(HttpStatusCode.NotFound, wantedGone.StatusCode);
         Assert.Equal(HttpStatusCode.NotFound, offeredGone.StatusCode);
+        using var wantedRestore = await owner.PostAsync($"{ListingsPath}/{wanted.Id}/restore", null);
+        using var offeredRestore = await requester.PostAsync($"{ListingsPath}/{offered.Id}/restore", null);
+        Assert.Equal(HttpStatusCode.Conflict, wantedRestore.StatusCode);
+        Assert.Equal(HttpStatusCode.Conflict, offeredRestore.StatusCode);
+        Assert.False(Assert.Single((await owner.GetFromJsonAsync<ListingPage>($"{ListingsPath}/mine"))!.Items).CanRestore);
+        Assert.False(Assert.Single((await requester.GetFromJsonAsync<ListingPage>($"{ListingsPath}/mine"))!.Items).CanRestore);
     }
 
     [Fact]

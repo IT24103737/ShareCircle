@@ -97,11 +97,19 @@ public sealed class ListingsController(IItemCatalogService catalog) : Controller
         return status == ListingWriteStatus.Saved ? NoContent() : WriteFailure(status);
     }
 
+    [HttpPost("{id:guid}/restore")]
+    public async Task<IActionResult> Restore(Guid id, CancellationToken cancellationToken)
+    {
+        var status = await catalog.RestoreAsync(OwnerId, id, cancellationToken);
+        return status == ListingWriteStatus.Saved ? NoContent() : WriteFailure(status);
+    }
+
     private Guid OwnerId => Guid.Parse(User.FindFirstValue(JwtRegisteredClaimNames.Sub)!);
 
     private ActionResult WriteFailure(ListingWriteStatus status) => status switch
     {
         ListingWriteStatus.InvalidCategory => BadRequest(new { Message = "Select an active item category." }),
+        ListingWriteStatus.Transferred => Conflict(new { Message = "An item already donated or exchanged cannot be relisted by its former owner." }),
         ListingWriteStatus.Conflict => Conflict(new { Message = "The listing changed. Reload it and try again." }),
         _ => NotFound()
     };

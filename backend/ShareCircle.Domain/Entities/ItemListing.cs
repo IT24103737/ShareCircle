@@ -23,4 +23,10 @@ public sealed class ItemListing
         Status = ListingStatus.Archived;
         UpdatedAt = now;
     }
+
+    public void Restore(DateTimeOffset now)
+    {
+        Status = ListingStatus.Available;
+        UpdatedAt = now;
+    }
 }

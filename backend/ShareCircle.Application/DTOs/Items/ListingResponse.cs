@@ -16,7 +16,10 @@ public sealed record ListingResponse(
     string City,
     DateTimeOffset CreatedAt,
     DateTimeOffset UpdatedAt,
-    bool HasPhoto);
+    bool HasPhoto)
+{
+    public bool CanRestore { get; init; } = true;
+}
 
 public sealed record ListingPage(
     IReadOnlyList<ListingResponse> Items,

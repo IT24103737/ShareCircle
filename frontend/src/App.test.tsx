@@ -36,6 +36,7 @@ vi.mock('./items/api', () => ({
   createListing: vi.fn(),
   updateListing: vi.fn(),
   archiveListing: vi.fn(),
+  restoreListing: vi.fn(),
   getWishlist: vi.fn(),
   isWishlisted: vi.fn(),
   saveToWishlist: vi.fn(),
@@ -332,6 +333,29 @@ describe('item discovery and listing management', () => {
     await waitFor(() => expect(itemsApi.archiveListing).toHaveBeenCalledWith('restored', 'item-1'))
     expect(await screen.findByText('Archived')).toBeInTheDocument()
     confirm.mockRestore()
+  })
+
+  it('relists an owner-archived item after confirmation', async () => {
+    vi.mocked(api.refreshBrowserSession).mockResolvedValue({ accessToken: 'restored', accessTokenExpiresAt: expiresLater() })
+    vi.mocked(itemsApi.getMyListings)
+      .mockResolvedValueOnce({ items: [{ ...listing, status: 'Archived' }], page: 1, pageSize: 20, totalCount: 1 })
+      .mockResolvedValueOnce({ items: [listing], page: 1, pageSize: 20, totalCount: 1 })
+    const confirm = vi.spyOn(window, 'confirm').mockReturnValue(true)
+    const user = open('/listings/mine')
+    await user.click(await screen.findByRole('button', { name: 'Relist Cordless drill' }))
+    await waitFor(() => expect(itemsApi.restoreListing).toHaveBeenCalledWith('restored', 'item-1'))
+    expect(await screen.findByRole('button', { name: 'Archive Cordless drill' })).toBeInTheDocument()
+    confirm.mockRestore()
+  })
+
+  it('does not offer relisting for an item transferred by donation or exchange', async () => {
+    vi.mocked(api.refreshBrowserSession).mockResolvedValue({ accessToken: 'restored', accessTokenExpiresAt: expiresLater() })
+    vi.mocked(itemsApi.getMyListings).mockResolvedValue({
+      items: [{ ...listing, status: 'Archived', canRestore: false }], page: 1, pageSize: 20, totalCount: 1,
+    })
+    open('/listings/mine')
+    expect(await screen.findByText('Transferred item · cannot relist')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Relist Cordless drill' })).not.toBeInTheDocument()
   })
 
   it('saves another member’s item and opens the private wishlist', async () => {

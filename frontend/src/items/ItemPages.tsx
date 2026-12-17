@@ -7,7 +7,7 @@ import { useAuth } from '../auth/session'
 import { Brand, FormMessages } from '../components/AuthLayout'
 import {
   archiveListing, createListing, getCategories, getListing, getListings, getMyListings, getWishlist,
-  isWishlisted, listingPhotoUrl, removeFromWishlist, removeListingPhoto, saveToWishlist, updateListing, uploadListingPhoto,
+  isWishlisted, listingPhotoUrl, removeFromWishlist, removeListingPhoto, restoreListing, saveToWishlist, updateListing, uploadListingPhoto,
 } from './api'
 import type { Category, ItemCondition, Listing, ListingInput, ListingPage, ListingType } from './api'
 import { prepareListingPhoto } from './photo'
@@ -301,7 +301,7 @@ export function MyListingsPage() {
   const page = pageFrom(searchParams)
   const [result, setResult] = useState<ListingPage | null>(null)
   const [error, setError] = useState('')
-  const [archiving, setArchiving] = useState<string | null>(null)
+  const [busyId, setBusyId] = useState<string | null>(null)
 
   useEffect(() => {
     let active = true
@@ -314,7 +314,7 @@ export function MyListingsPage() {
 
   async function archive(item: Listing) {
     if (!accessToken || !window.confirm(`Archive “${item.title}”? It will disappear from public browsing.`)) return
-    setArchiving(item.id)
+    setBusyId(item.id)
     setError('')
     try {
       await archiveListing(accessToken, item.id)
@@ -322,7 +322,21 @@ export function MyListingsPage() {
     } catch (cause) {
       setError(readAuthError(cause, 'Could not archive this listing.').messages.join(' '))
     } finally {
-      setArchiving(null)
+      setBusyId(null)
+    }
+  }
+
+  async function restore(item: Listing) {
+    if (!accessToken || !window.confirm(`Relist “${item.title}”? It will be visible to everyone again.`)) return
+    setBusyId(item.id)
+    setError('')
+    try {
+      await restoreListing(accessToken, item.id)
+      setResult(await getMyListings(accessToken, page))
+    } catch (cause) {
+      setError(readAuthError(cause, 'Could not relist this item.').messages.join(' '))
+    } finally {
+      setBusyId(null)
     }
   }
 
@@ -330,7 +344,10 @@ export function MyListingsPage() {
     <div className="items-heading"><div><p className="eyebrow">Your contributions</p><h1>My listings</h1><p>Manage the things you’re sharing with your community.</p></div><Link className="button button-primary" to="/listings/new"><Plus size={18} aria-hidden="true" /> List an item</Link></div>
     {error && <FormMessages errors={[error]} />}
     {!error && !result && <p role="status">Loading your listings…</p>}
-    {result && (result.items.length ? <div className="listing-grid">{result.items.map((item) => <div key={item.id}><ListingCard listing={item} owner />{item.status !== 'Archived' && <button className="archive-button" disabled={archiving === item.id} onClick={() => { void archive(item) }} type="button">{archiving === item.id ? 'Archiving…' : `Archive ${item.title}`}</button>}</div>)}</div> : <div className="listing-empty"><PackageOpen size={38} aria-hidden="true" /><h2>No listings yet</h2><p>Your listings will appear here after you create one.</p></div>)}
+    {result && (result.items.length ? <div className="listing-grid">{result.items.map((item) => <div key={item.id}><ListingCard listing={item} owner />{item.status === 'Archived'
+      ? item.canRestore === false ? <p className="listing-restoration-note">Transferred item · cannot relist</p>
+        : <button className="archive-button" disabled={busyId === item.id} onClick={() => { void restore(item) }} type="button">{busyId === item.id ? 'Relisting…' : `Relist ${item.title}`}</button>
+      : <button className="archive-button" disabled={busyId === item.id} onClick={() => { void archive(item) }} type="button">{busyId === item.id ? 'Archiving…' : `Archive ${item.title}`}</button>}</div>)}</div> : <div className="listing-empty"><PackageOpen size={38} aria-hidden="true" /><h2>No listings yet</h2><p>Your listings will appear here after you create one.</p></div>)}
     {result && <PageNav current={result.page} total={result.totalCount} pageSize={result.pageSize} href={(next) => `/listings/mine?page=${next}`} />}
   </ItemShell>
 }

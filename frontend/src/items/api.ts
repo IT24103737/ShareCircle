@@ -24,6 +24,7 @@ export interface Listing {
   createdAt: string
   updatedAt: string
   hasPhoto: boolean
+  canRestore?: boolean
 }
 
 export interface ListingPage {
@@ -77,6 +78,10 @@ export async function updateListing(token: string, id: string, input: ListingInp
 
 export async function archiveListing(token: string, id: string) {
   await api.delete(`/listings/${encodeURIComponent(id)}`, { headers: bearer(token) })
+}
+
+export async function restoreListing(token: string, id: string) {
+  await api.post(`/listings/${encodeURIComponent(id)}/restore`, undefined, { headers: bearer(token) })
 }
 
 export async function getWishlist(token: string, page: number) {

@@ -6,7 +6,8 @@ public enum ListingWriteStatus
     NotFound,
     InvalidCategory,
     InvalidPhoto,
-    Conflict
+    Conflict,
+    Transferred
 }
 
 public sealed record ListingWriteResult(ListingWriteStatus Status, ListingResponse? Listing = null);
