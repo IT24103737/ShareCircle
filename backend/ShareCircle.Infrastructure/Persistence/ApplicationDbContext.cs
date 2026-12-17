@@ -39,6 +39,7 @@ public class ApplicationDbContext
     public DbSet<MemberNotification> MemberNotifications => Set<MemberNotification>();
     public DbSet<MessageThread> MessageThreads => Set<MessageThread>();
     public DbSet<DirectMessage> DirectMessages => Set<DirectMessage>();
+    public DbSet<MemberReview> MemberReviews => Set<MemberReview>();
 
     public DbSet<BorrowingTransaction> BorrowingTransactions => Set<BorrowingTransaction>();
 

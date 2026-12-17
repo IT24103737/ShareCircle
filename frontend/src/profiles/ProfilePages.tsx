@@ -8,19 +8,57 @@ import { FormMessages } from '../components/AuthLayout'
 import { getListings } from '../items/api'
 import type { ListingPage } from '../items/api'
 import { ItemShell, ListingCard, PageNav } from '../items/ItemPages'
-import { getMyPublicProfile, getPublicProfile, updateMyPublicProfile } from './api'
-import type { PublicProfile, PublicProfileInput } from './api'
+import { createMemberReview, getMemberReviews, getMyPublicProfile, getPublicProfile, getReviewOpportunities, updateMyPublicProfile } from './api'
+import type { PublicProfile, PublicProfileInput, ReviewPage, ReviewOpportunity } from './api'
 import './profiles.css'
 
 export function PublicProfilePage() {
   const { id } = useParams()
-  const { profile: account } = useAuth()
+  const { profile: account, accessToken } = useAuth()
   const [searchParams] = useSearchParams()
   const pageValue = Number(searchParams.get('page') ?? 1)
   const page = Number.isSafeInteger(pageValue) && pageValue > 0 ? pageValue : 1
   const [profile, setProfile] = useState<PublicProfile | null>(null)
   const [listings, setListings] = useState<ListingPage | null>(null)
   const [error, setError] = useState('')
+  const [reviews, setReviews] = useState<ReviewPage | null>(null)
+  const [opportunities, setOpportunities] = useState<ReviewOpportunity[]>([])
+  const [reviewError, setReviewError] = useState('')
+  const [reviewBusy, setReviewBusy] = useState(false)
+
+  useEffect(() => {
+    let active = true
+    if (id) void getMemberReviews(id).then(result => { if (active) setReviews(result) }, () => { if (active) setReviews(null) })
+    return () => { active = false }
+  }, [id])
+
+  useEffect(() => {
+    let active = true
+    if (accessToken && id && account?.userId !== id) void getReviewOpportunities(accessToken).then(
+      result => { if (active) setOpportunities(result.filter(item => item.reviewedUserId === id)) },
+      () => { if (active) setOpportunities([]) },
+    )
+    return () => { active = false }
+  }, [accessToken, id, account?.userId])
+
+  async function submitReview(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    if (!accessToken || !id) return
+    const form = event.currentTarget
+    const values = new FormData(form)
+    const transaction = opportunities.find(item => `${item.transactionType}:${item.transactionId}` === values.get('transaction'))
+    if (!transaction) return
+    setReviewBusy(true)
+    setReviewError('')
+    try {
+      await createMemberReview(accessToken, { transactionType: transaction.transactionType, transactionId: transaction.transactionId,
+        rating: Number(values.get('rating')), comment: String(values.get('comment') ?? '') })
+      setReviews(await getMemberReviews(id))
+      setOpportunities(current => current.filter(item => item.transactionId !== transaction.transactionId))
+      form.reset()
+    } catch (cause) { setReviewError(readAuthError(cause, 'Your review could not be saved.').messages.join(' ')) }
+    finally { setReviewBusy(false) }
+  }
 
   useEffect(() => {
     let active = true
@@ -57,6 +95,25 @@ export function PublicProfilePage() {
       {!listings && <p role="status">Loading listings…</p>}
       {listings && (listings.items.length ? <div className="listing-grid">{listings.items.map((item) => <ListingCard key={item.id} listing={item} />)}</div> : <p className="listing-empty">No public listings yet.</p>)}
       {listings && <PageNav current={listings.page} total={listings.totalCount} pageSize={listings.pageSize} href={(next) => `/members/${profile.userId}?page=${next}`} />}
+      <section className="public-profile-reviews"><h2>Member reviews</h2>
+        {reviews && <p>{reviews.totalCount} {reviews.totalCount === 1 ? 'review' : 'reviews'}{reviews.averageRating !== null ? ` · ${reviews.averageRating.toFixed(1)} out of 5` : ''}</p>}
+        {reviews?.items.map(review => <article className="public-profile-review" key={review.id}>
+          <strong>{review.rating} / 5 · {review.reviewerName}</strong>
+          <p>{review.comment ?? 'No written comment.'}</p>
+          <small>{review.transactionType} · {new Date(review.createdAt).toLocaleDateString()}</small>
+        </article>)}
+        {reviews?.totalCount === 0 && <p>No reviews yet.</p>}
+      </section>
+      {opportunities.length > 0 && <form className="listing-editor" onSubmit={submitReview}>
+        <h2>Review this member</h2><p>You can review a completed transaction once.</p>
+        {reviewError && <FormMessages errors={[reviewError]} />}
+        <div className="field"><label htmlFor="review-transaction">Completed transaction</label><select id="review-transaction" name="transaction" required>
+          {opportunities.map(item => <option key={`${item.transactionType}:${item.transactionId}`} value={`${item.transactionType}:${item.transactionId}`}>{item.transactionType}: {item.itemTitle}</option>)}
+        </select></div>
+        <div className="field"><label htmlFor="review-rating">Rating</label><select id="review-rating" name="rating" required>{[5, 4, 3, 2, 1].map(value => <option key={value} value={value}>{value} stars</option>)}</select></div>
+        <div className="field"><label htmlFor="review-comment">Comment (optional)</label><textarea id="review-comment" name="comment" maxLength={500} rows={3} /></div>
+        <button className="button button-primary" disabled={reviewBusy}>{reviewBusy ? 'Saving…' : 'Post review'}</button>
+      </form>}
     </>}
   </ItemShell>
 }

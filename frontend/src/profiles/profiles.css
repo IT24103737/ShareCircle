@@ -9,3 +9,6 @@
 .public-profile-listing-title h2 { font-size: 24px; margin: 0; }
 .public-profile-listing-title span { color: var(--muted); font-size: 14px; }
 @media (max-width: 530px) { .public-profile-card { grid-template-columns: minmax(0, 1fr); gap: 15px; padding: 22px; } }
+.public-profile-reviews { margin-top: 2rem; }
+.public-profile-review { border: 1px solid var(--border, #365044); border-radius: 1rem; padding: 1rem; margin: .75rem 0; }
+.public-profile-review p { margin: .5rem 0; }

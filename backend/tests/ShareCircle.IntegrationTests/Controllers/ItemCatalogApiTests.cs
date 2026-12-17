@@ -55,6 +55,8 @@ public sealed class ItemCatalogApiTests : IClassFixture<DatabaseFixture>, IAsync
         await using var context = _database.CreateContext();
         if (_userIds.Count > 0)
         {
+            await context.MemberReviews.Where(item => _userIds.Contains(item.ReviewerId) ||
+                _userIds.Contains(item.ReviewedUserId)).ExecuteDeleteAsync();
             await context.DirectMessages.Where(item => _userIds.Contains(item.SenderId) ||
                 _userIds.Contains(item.Thread.OwnerId) || _userIds.Contains(item.Thread.ParticipantId)).ExecuteDeleteAsync();
             await context.MessageThreads.Where(item => _userIds.Contains(item.OwnerId) ||
@@ -714,6 +716,48 @@ public sealed class ItemCatalogApiTests : IClassFixture<DatabaseFixture>, IAsync
         Assert.False(Assert.Single(ownerDonations!.Items).CanRestore);
         using var cannotApproveAfterCompletion = await owner.PostAsync($"/api/donations/{competing.Id}/approve", null);
         Assert.Equal(HttpStatusCode.Conflict, cannotApproveAfterCompletion.StatusCode);
+    }
+
+    [Fact]
+    public async Task Reviews_RequireCompletedTransactionAndAppearOnPublicProfile()
+    {
+        var (ownerId, ownerClient) = await SignInAsync();
+        var (recipientId, recipientClient) = await SignInAsync();
+        var (_, outsiderClient) = await SignInAsync();
+        using var owner = ownerClient;
+        using var recipient = recipientClient;
+        using var outsider = outsiderClient;
+        var listing = await CreateListingAsync(owner, Request(await CategoryAsync(), type: ListingType.Donate));
+        var donation = await CreateDonationAsync(recipient, listing.Id);
+        var review = new CreateReviewRequest { TransactionType = "Donation", TransactionId = donation.Id,
+            Rating = 5, Comment = "  Careful handover  " };
+        using var anonymous = await _guest.PostAsJsonAsync("/api/reviews", review);
+        using var premature = await recipient.PostAsJsonAsync("/api/reviews", review);
+        using var unrelated = await outsider.PostAsJsonAsync("/api/reviews", review);
+        Assert.Equal(HttpStatusCode.Unauthorized, anonymous.StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest, premature.StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest, unrelated.StatusCode);
+
+        using var approve = await owner.PostAsync($"/api/donations/{donation.Id}/approve", null);
+        Assert.Equal(HttpStatusCode.OK, approve.StatusCode);
+        using var handover = await owner.PostAsync($"/api/donations/{donation.Id}/handover/confirm-owner", null);
+        Assert.Equal(HttpStatusCode.OK, handover.StatusCode);
+        using var receipt = await recipient.PostAsync($"/api/donations/{donation.Id}/handover/confirm-receipt", null);
+        Assert.Equal(HttpStatusCode.OK, receipt.StatusCode);
+
+        var opportunities = await recipient.GetFromJsonAsync<List<ReviewOpportunity>>("/api/reviews/opportunities");
+        Assert.Contains(opportunities!, item => item.TransactionId == donation.Id && item.ReviewedUserId == ownerId);
+        using var created = await recipient.PostAsJsonAsync("/api/reviews", review);
+        Assert.Equal(HttpStatusCode.Created, created.StatusCode);
+        Assert.Equal("Careful handover", (await created.Content.ReadFromJsonAsync<MemberReviewResponse>())!.Comment);
+        using var duplicate = await recipient.PostAsJsonAsync("/api/reviews", review);
+        Assert.NotEqual(HttpStatusCode.Created, duplicate.StatusCode);
+        var page = await _guest.GetFromJsonAsync<MemberReviewPage>($"/api/reviews/members/{ownerId}");
+        Assert.Equal(5, Assert.Single(page!.Items).Rating);
+        Assert.Equal(5, page.AverageRating);
+        Assert.DoesNotContain((await recipient.GetFromJsonAsync<List<ReviewOpportunity>>("/api/reviews/opportunities"))!,
+            item => item.TransactionId == donation.Id);
+        Assert.NotEqual(ownerId, recipientId);
     }
 
     [Fact]

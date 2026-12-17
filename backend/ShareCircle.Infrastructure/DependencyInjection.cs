@@ -47,6 +47,7 @@ public static class DependencyInjection
         services.AddScoped<IExchangeRequestService, ExchangeRequestService>();
         services.AddScoped<IMemberNotificationService, MemberNotificationService>();
         services.AddScoped<IMessageService, MessageService>();
+        services.AddScoped<IReviewService, ReviewService>();
 
         // Register Data Protection services
         services.AddDataProtection();

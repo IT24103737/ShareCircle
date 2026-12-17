@@ -643,6 +643,55 @@ namespace ShareCircle.Infrastructure.Persistence.Migrations
                         });
                 });
 
+            modelBuilder.Entity("ShareCircle.Domain.Entities.MemberReview", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Comment")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<byte>("Rating")
+                        .HasColumnType("smallint");
+
+                    b.Property<Guid>("ReviewedUserId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("ReviewerId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("TransactionId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("TransactionType")
+                        .IsRequired()
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ReviewerId");
+
+                    b.HasIndex("ReviewedUserId", "CreatedAt", "Id");
+
+                    b.HasIndex("TransactionType", "TransactionId", "ReviewerId")
+                        .IsUnique();
+
+                    b.ToTable("MemberReviews", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_MemberReviews_DifferentMembers", "\"ReviewerId\" <> \"ReviewedUserId\"");
+
+                            t.HasCheckConstraint("CK_MemberReviews_Rating", "\"Rating\" BETWEEN 1 AND 5");
+
+                            t.HasCheckConstraint("CK_MemberReviews_TransactionType", "\"TransactionType\" IN ('Borrowing', 'Donation', 'Exchange')");
+                        });
+                });
+
             modelBuilder.Entity("ShareCircle.Domain.Entities.MessageThread", b =>
                 {
                     b.Property<Guid>("Id")
@@ -1139,6 +1188,21 @@ namespace ShareCircle.Infrastructure.Persistence.Migrations
                     b.HasOne("ShareCircle.Infrastructure.Identity.ApplicationUser", null)
                         .WithMany()
                         .HasForeignKey("RecipientId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("ShareCircle.Domain.Entities.MemberReview", b =>
+                {
+                    b.HasOne("ShareCircle.Infrastructure.Identity.ApplicationUser", null)
+                        .WithMany()
+                        .HasForeignKey("ReviewedUserId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("ShareCircle.Infrastructure.Identity.ApplicationUser", null)
+                        .WithMany()
+                        .HasForeignKey("ReviewerId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
                 });

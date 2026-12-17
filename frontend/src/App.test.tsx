@@ -53,6 +53,9 @@ vi.mock('./profiles/api', () => ({
   getPublicProfile: vi.fn(),
   getMyPublicProfile: vi.fn(),
   updateMyPublicProfile: vi.fn(),
+  getMemberReviews: vi.fn(),
+  getReviewOpportunities: vi.fn(),
+  createMemberReview: vi.fn(),
 }))
 
 vi.mock('./borrowing/api', () => ({
@@ -164,6 +167,8 @@ beforeEach(() => {
   vi.mocked(itemsApi.isWishlisted).mockResolvedValue(false)
   vi.mocked(photo.prepareListingPhoto).mockResolvedValue(new Blob(['png'], { type: 'image/png' }))
   vi.mocked(profilesApi.getPublicProfile).mockResolvedValue(publicProfile)
+  vi.mocked(profilesApi.getMemberReviews).mockResolvedValue({ items: [], page: 1, pageSize: 20, totalCount: 0, averageRating: null })
+  vi.mocked(profilesApi.getReviewOpportunities).mockResolvedValue([])
   vi.mocked(profilesApi.getMyPublicProfile).mockResolvedValue({ ...publicProfile, userId: 'member', displayName: 'ShareCircle member', bio: null, city: null })
   vi.mocked(profilesApi.updateMyPublicProfile).mockResolvedValue({ ...publicProfile, userId: 'member' })
   vi.mocked(borrowingApi.getBorrowRequests).mockResolvedValue({ items: [], page: 1, pageSize: 20, totalCount: 0 })
@@ -418,6 +423,19 @@ describe('item discovery and listing management', () => {
     expect(screen.queryByText(email)).not.toBeInTheDocument()
     expect(profilesApi.getPublicProfile).toHaveBeenCalledWith('neighbor')
     expect(vi.mocked(itemsApi.getListings).mock.lastCall?.[0].get('ownerId')).toBe('neighbor')
+  })
+
+  it('lets a member review a completed handover on the other member profile', async () => {
+    vi.mocked(api.refreshBrowserSession).mockResolvedValue({ accessToken: 'restored', accessTokenExpiresAt: expiresLater() })
+    vi.mocked(profilesApi.getReviewOpportunities).mockResolvedValue([{ transactionType: 'Donation', transactionId: 'handover-1', reviewedUserId: 'neighbor', memberName: 'Community Maker', itemTitle: 'Cordless drill' }])
+    vi.mocked(profilesApi.createMemberReview).mockResolvedValue({ id: 'review-1', reviewerId: 'member', reviewerName: 'ShareCircle member', reviewedUserId: 'neighbor', transactionType: 'Donation', transactionId: 'handover-1', rating: 5, comment: 'Helpful', createdAt: new Date().toISOString() })
+    const user = open('/members/neighbor')
+    await screen.findByRole('heading', { name: 'Review this member' })
+    await user.type(screen.getByLabelText('Comment (optional)'), 'Helpful')
+    await user.click(screen.getByRole('button', { name: 'Post review' }))
+    await waitFor(() => expect(profilesApi.createMemberReview).toHaveBeenCalledWith('restored', {
+      transactionType: 'Donation', transactionId: 'handover-1', rating: 5, comment: 'Helpful',
+    }))
   })
 
   it('lets a signed-in member choose their public details', async () => {
