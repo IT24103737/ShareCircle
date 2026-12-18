@@ -17,6 +17,7 @@ using ShareCircle.Application.DTOs.Exchanges;
 using ShareCircle.Application.DTOs.Notifications;
 using ShareCircle.Application.DTOs.Messages;
 using ShareCircle.Application.DTOs.Items;
+using ShareCircle.Application.DTOs.Community;
 using ShareCircle.Application.DTOs.Profiles;
 using ShareCircle.Domain.Constants;
 using ShareCircle.Domain.Entities;
@@ -55,6 +56,7 @@ public sealed class ItemCatalogApiTests : IClassFixture<DatabaseFixture>, IAsync
         await using var context = _database.CreateContext();
         if (_userIds.Count > 0)
         {
+            await context.CommunityItemRequests.Where(item => _userIds.Contains(item.RequesterId)).ExecuteDeleteAsync();
             await context.ModerationActions.Where(action => _userIds.Contains(action.ActorId)).ExecuteDeleteAsync();
             await context.MemberReviews.Where(item => _userIds.Contains(item.ReviewerId) ||
                 _userIds.Contains(item.ReviewedUserId)).ExecuteDeleteAsync();
@@ -78,6 +80,51 @@ public sealed class ItemCatalogApiTests : IClassFixture<DatabaseFixture>, IAsync
         {
             await context.ItemCategories.Where(category => _categoryIds.Contains(category.Id)).ExecuteDeleteAsync();
         }
+    }
+
+    [Fact]
+    public async Task CommunityRequests_PublicCanSearchButOnlyOwnerCanCloseAndReopen()
+    {
+        const string path = "/api/community-requests";
+        var (requesterId, requesterClient) = await SignInAsync();
+        var (_, otherClient) = await SignInAsync();
+        using var requester = requesterClient;
+        using var other = otherClient;
+        var categoryId = await CategoryAsync();
+        var input = new CommunityRequestInput { CategoryId = categoryId, Title = "  Sewing machine  ",
+            Description = "  Needed for a community project  ", City = "  Colombo  " };
+
+        using var anonymousCreate = await _guest.PostAsJsonAsync(path, input);
+        Assert.Equal(HttpStatusCode.Unauthorized, anonymousCreate.StatusCode);
+        using var create = await requester.PostAsJsonAsync(path, input);
+        Assert.Equal(HttpStatusCode.Created, create.StatusCode);
+        var created = await create.Content.ReadFromJsonAsync<CommunityRequestResponse>();
+        Assert.NotNull(created);
+        Assert.Equal(requesterId, created.RequesterId);
+        Assert.Equal("Sewing machine", created.Title);
+        Assert.Equal("Colombo", created.City);
+
+        using var browse = await _guest.GetAsync($"{path}?search=sewing&categoryId={categoryId}&city=colombo");
+        Assert.Equal(HttpStatusCode.OK, browse.StatusCode);
+        var body = await browse.Content.ReadAsStringAsync();
+        Assert.Contains(created.Id.ToString(), body);
+        Assert.DoesNotContain("email", body, StringComparison.OrdinalIgnoreCase);
+        Assert.DoesNotContain("phoneNumber", body, StringComparison.OrdinalIgnoreCase);
+        using var noMatch = await _guest.GetAsync($"{path}?search=unmatched-{Guid.NewGuid():N}");
+        Assert.Equal(0, (await noMatch.Content.ReadFromJsonAsync<CommunityRequestPage>())!.TotalCount);
+
+        using var denied = await other.PostAsync($"{path}/{created.Id}/close", null);
+        Assert.Equal(HttpStatusCode.NotFound, denied.StatusCode);
+        using var close = await requester.PostAsync($"{path}/{created.Id}/close", null);
+        Assert.Equal(HttpStatusCode.OK, close.StatusCode);
+        var mine = await requester.GetFromJsonAsync<CommunityRequestPage>($"{path}/mine");
+        Assert.True(Assert.Single(mine!.Items, item => item.Id == created.Id).IsClosed);
+        using var closedBrowse = await _guest.GetAsync($"{path}?search=sewing");
+        Assert.DoesNotContain(created.Id.ToString(), await closedBrowse.Content.ReadAsStringAsync());
+        using var reopen = await requester.PostAsync($"{path}/{created.Id}/reopen", null);
+        Assert.Equal(HttpStatusCode.OK, reopen.StatusCode);
+        using var reopenedBrowse = await _guest.GetAsync($"{path}?search=sewing");
+        Assert.Contains(created.Id.ToString(), await reopenedBrowse.Content.ReadAsStringAsync());
     }
 
     [Fact]

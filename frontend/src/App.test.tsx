@@ -15,6 +15,7 @@ import * as exchangesApi from './exchanges/api'
 import * as notificationsApi from './notifications/api'
 import * as messagesApi from './messages/api'
 import * as dashboardApi from './dashboard/api'
+import * as communityApi from './community/api'
 
 vi.mock('./auth/api', async (importOriginal) => ({
   ...await importOriginal<typeof api>(),
@@ -97,6 +98,11 @@ vi.mock('./messages/api', () => ({
   sendDirectMessage: vi.fn(),
 }))
 
+vi.mock('./community/api', () => ({
+  getCommunityRequests: vi.fn(), getMyCommunityRequests: vi.fn(),
+  createCommunityRequest: vi.fn(), setCommunityRequestClosed: vi.fn(),
+}))
+
 const email = 'member@example.test'
 const password = 'Example@123'
 const profile = { userId: 'member', email, firstName: 'Sam', lastName: 'N', roles: ['User'] }
@@ -167,6 +173,8 @@ beforeEach(() => {
   vi.mocked(api.fetchProfile).mockResolvedValue(profile)
   vi.mocked(api.startBrowserSession).mockResolvedValue({ accessToken: 'memory-only', accessTokenExpiresAt: expiresLater() })
   vi.mocked(itemsApi.getCategories).mockResolvedValue([category])
+  vi.mocked(communityApi.getCommunityRequests).mockResolvedValue({ items: [], page: 1, pageSize: 20, totalCount: 0 })
+  vi.mocked(communityApi.getMyCommunityRequests).mockResolvedValue({ items: [], page: 1, pageSize: 20, totalCount: 0 })
   vi.mocked(itemsApi.getListings).mockResolvedValue({ items: [listing], page: 1, pageSize: 20, totalCount: 1 })
   vi.mocked(itemsApi.getListing).mockResolvedValue(listing)
   vi.mocked(itemsApi.getMyListings).mockResolvedValue({ items: [listing], page: 1, pageSize: 20, totalCount: 1 })
@@ -203,6 +211,12 @@ beforeEach(() => {
 })
 
 describe('ShareCircle browser authentication', () => {
+  it('lets visitors browse community needs and offers sign in to post', async () => {
+    open('/community-requests')
+    expect(await screen.findByText('No open requests match these filters.')).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Log in to post an item request' })).toHaveAttribute('href', '/login')
+  })
+
   it('keeps the home page public', () => {
     open()
     expect(screen.getByRole('heading', { name: /share more.*waste less/i })).toBeInTheDocument()

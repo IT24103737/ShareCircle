@@ -1,0 +1,18 @@
+.community-filters { display: grid; grid-template-columns: 2fr 1.2fr 1fr auto; gap: 12px; align-items: end; padding: 18px; background: var(--surface); border: 1px solid var(--line); border-radius: 15px; }
+.community-filters .button { min-height: 45px; }
+.community-section { margin-top: 34px; }
+.community-section h2 { font-size: 25px; margin: 0 0 18px; }
+.community-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 18px; }
+.community-card { min-width: 0; padding: 22px; border: 1px solid var(--line); border-radius: 16px; background: var(--surface); overflow-wrap: anywhere; }
+.community-card h3 { font-size: 21px; margin: 15px 0 8px; }
+.community-card p { color: var(--muted); line-height: 1.5; white-space: pre-wrap; }
+.community-card-foot { display: flex; justify-content: space-between; flex-wrap: wrap; align-items: center; gap: 10px; border-top: 1px solid var(--line); margin-top: 18px; padding-top: 14px; font-size: 13px; }
+.community-card-foot span { display: inline-flex; align-items: center; gap: 5px; }
+.community-create { display: grid; gap: 15px; max-width: 620px; margin-top: 28px; padding: 24px; border: 1px solid var(--line); border-radius: 16px; background: var(--surface); }
+.community-create h3, .community-create p { margin: 0; }
+.community-create p { color: var(--muted); line-height: 1.5; }
+.community-create .button { justify-self: start; }
+.community-notice { color: var(--mint); }
+.community-signin { margin-top: 28px; }
+@media (max-width: 900px) { .community-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } .community-filters { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 620px) { .community-grid, .community-filters { grid-template-columns: 1fr; } }

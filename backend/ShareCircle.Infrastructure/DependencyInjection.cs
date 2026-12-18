@@ -52,6 +52,7 @@ public static class DependencyInjection
         services.AddScoped<IMemberDashboardService, MemberDashboardService>();
         services.AddScoped<IAdminDashboardService, AdminDashboardService>();
         services.AddScoped<IModerationService, ModerationService>();
+        services.AddScoped<ICommunityRequestService, CommunityRequestService>();
 
         // Register Data Protection services
         services.AddDataProtection();

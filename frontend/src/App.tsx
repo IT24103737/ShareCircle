@@ -12,6 +12,7 @@ import { DonationsPage } from './donations/DonationsPage'
 import { ExchangesPage } from './exchanges/ExchangesPage'
 import { NotificationProvider } from './notifications/NotificationProvider'
 import { MessagesPage } from './messages/MessagesPage'
+import { CommunityRequestsPage } from './community/CommunityRequestsPage'
 
 export default function App() {
   return (
@@ -20,6 +21,7 @@ export default function App() {
       <Routes>
         <Route path="/" element={<HomePage />} />
         <Route path="/listings" element={<DiscoveryPage />} />
+        <Route path="/community-requests" element={<CommunityRequestsPage />} />
         <Route path="/listings/:id" element={<ListingDetailPage />} />
         <Route path="/members/:id" element={<PublicProfilePage />} />
         <Route element={<GuestRoute />}>

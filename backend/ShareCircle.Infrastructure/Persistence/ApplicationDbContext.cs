@@ -41,6 +41,7 @@ public class ApplicationDbContext
     public DbSet<DirectMessage> DirectMessages => Set<DirectMessage>();
     public DbSet<MemberReview> MemberReviews => Set<MemberReview>();
     public DbSet<ModerationAction> ModerationActions => Set<ModerationAction>();
+    public DbSet<CommunityItemRequest> CommunityItemRequests => Set<CommunityItemRequest>();
 
     public DbSet<BorrowingTransaction> BorrowingTransactions => Set<BorrowingTransaction>();
 
