@@ -1,6 +1,6 @@
 import { ArrowRight, CalendarDays } from 'lucide-react'
 import { useEffect, useState } from 'react'
-import { Link, useSearchParams } from 'react-router-dom'
+import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom'
 import QRCode from 'qrcode'
 import { readAuthError } from '../auth/api'
 import { useAuth } from '../auth/session'
@@ -89,23 +89,30 @@ export function BorrowingPage() {
 
 export function BorrowHandoverScanPage() {
   const { accessToken } = useAuth()
-  const [scan] = useState(() => {
-    const values = new URLSearchParams(window.location.hash.slice(1))
-    return { id: values.get('id'), token: values.get('token') }
-  })
-  const [message, setMessage] = useState(scan.id && scan.token
-    ? 'Checking handover code…' : 'This handover link is missing or has already been opened.')
-  useEffect(() => {
-    if (!accessToken) return
-    window.history.replaceState(window.history.state, '', '/borrowing/scan')
-    if (!scan.id || !scan.token) return
-    void redeemBorrowHandoverQr(accessToken, scan.id, scan.token).then(
-      () => setMessage('Receipt confirmed. Your borrowing request is now active.'),
-      () => setMessage('This handover code is invalid, expired, or already used. Ask the owner for a new code.'),
-    )
-  }, [accessToken, scan])
+  const location = useLocation()
+  const navigate = useNavigate()
+  const values = new URLSearchParams(location.hash.slice(1))
+  const id = values.get('id')
+  const token = values.get('token')
+  const [message, setMessage] = useState('')
+  const [busy, setBusy] = useState(false)
+
+  async function confirmReceipt() {
+    if (!accessToken || !id || !token || busy) return
+    setBusy(true)
+    setMessage('Confirming receipt…')
+    navigate('/borrowing/scan', { replace: true })
+    try {
+      await redeemBorrowHandoverQr(accessToken, id, token)
+      setMessage('Receipt confirmed. Your borrowing request is now active.')
+    } catch {
+      setMessage('This handover code is invalid, expired, or already used. Ask the owner for a new code.')
+    } finally { setBusy(false) }
+  }
   return <ItemShell><div className="items-heading"><div><p className="eyebrow">Borrowing handover</p><h1>Confirm receipt</h1></div></div>
-    <p role="status">{message}</p><Link className="text-link" to="/borrowing">View borrowing requests <ArrowRight size={16} aria-hidden="true" /></Link>
+    <p role="status">{message || (id && token ? 'Check that you have received the item, then confirm below.' : 'This handover link is missing or has already been opened.')}</p>
+    {id && token && !message && <button className="button button-primary" type="button" onClick={() => { void confirmReceipt() }}>Confirm receipt</button>}
+    <Link className="text-link" to="/borrowing">View borrowing requests <ArrowRight size={16} aria-hidden="true" /></Link>
   </ItemShell>
 }
 

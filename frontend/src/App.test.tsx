@@ -1,6 +1,7 @@
 import { render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { AxiosError } from 'axios'
+import { StrictMode } from 'react'
 import { MemoryRouter, useLocation } from 'react-router-dom'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import App from './App'
@@ -254,11 +255,23 @@ describe('ShareCircle browser authentication', () => {
   it('redeems a borrowing handover scan and removes the token from the URL', async () => {
     vi.mocked(api.refreshBrowserSession).mockResolvedValue({ accessToken: 'restored', accessTokenExpiresAt: expiresLater() })
     vi.mocked(borrowingApi.redeemBorrowHandoverQr).mockResolvedValue({ ...borrowRequest, transactionStatus: 'Active' })
-    window.history.replaceState(null, '', '/borrowing/scan#id=request-1&token=handover-code')
-    open('/borrowing/scan#id=request-1&token=handover-code')
+    const user = open('/borrowing/scan#id=request-1&token=handover-code')
+    await user.click(await screen.findByRole('button', { name: 'Confirm receipt' }))
     expect(await screen.findByText('Receipt confirmed. Your borrowing request is now active.')).toBeInTheDocument()
     expect(borrowingApi.redeemBorrowHandoverQr).toHaveBeenCalledWith('restored', 'request-1', 'handover-code')
-    expect(window.location.hash).toBe('')
+    expect(screen.getByTestId('route')).toHaveTextContent('/borrowing/scan')
+    expect(screen.getByTestId('route')).not.toHaveTextContent('handover-code')
+  })
+
+  it('keeps a handover code through login in development Strict Mode', async () => {
+    vi.mocked(borrowingApi.redeemBorrowHandoverQr).mockResolvedValue({ ...borrowRequest, transactionStatus: 'Active' })
+    const user = userEvent.setup()
+    render(<StrictMode><MemoryRouter initialEntries={['/borrowing/scan#id=request-1&token=handover-code']}><App /><CurrentLocation /></MemoryRouter></StrictMode>)
+    await fillLogin(user)
+    expect(await screen.findByText('Check that you have received the item, then confirm below.')).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Confirm receipt' }))
+    expect(await screen.findByText('Receipt confirmed. Your borrowing request is now active.')).toBeInTheDocument()
+    expect(borrowingApi.redeemBorrowHandoverQr).toHaveBeenCalledTimes(1)
   })
 
   it('registers, verifies email then phone, and returns to login', async () => {
