@@ -5,10 +5,16 @@
 .public-profile-since { color: var(--muted); margin: 0 0 17px; }
 .public-profile-city { display: flex; align-items: center; gap: 6px; margin-bottom: 12px; }
 .public-profile-bio { color: #dce6dd; line-height: 1.6; white-space: pre-wrap; overflow-wrap: anywhere; max-width: 65ch; margin: 0 0 16px; }
+.trust-summary { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; margin: 20px 0 10px; }
+.trust-summary > div { display: flex; flex-direction: column; gap: 4px; padding: 14px; border: 1px solid var(--line); border-radius: 12px; }
+.trust-summary strong { color: var(--mint); font-size: 20px; }
+.trust-summary span, .trust-explanation { color: var(--muted); font-size: 13px; line-height: 1.5; }
+.trust-explanation { margin: 0 0 16px; }
 .public-profile-listing-title { display: flex; align-items: baseline; gap: 15px; margin: 0 0 17px; }
 .public-profile-listing-title h2 { font-size: 24px; margin: 0; }
 .public-profile-listing-title span { color: var(--muted); font-size: 14px; }
 @media (max-width: 530px) { .public-profile-card { grid-template-columns: minmax(0, 1fr); gap: 15px; padding: 22px; } }
+@media (max-width: 530px) { .trust-summary { grid-template-columns: 1fr; } }
 .public-profile-reviews { margin-top: 2rem; }
 .public-profile-review { border: 1px solid var(--border, #365044); border-radius: 1rem; padding: 1rem; margin: .75rem 0; }
 .public-profile-review p { margin: .5rem 0; }

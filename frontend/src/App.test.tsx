@@ -106,6 +106,7 @@ const listing: itemsApi.Listing = {
 const publicProfile: profilesApi.PublicProfile = {
   userId: 'neighbor', displayName: 'Community Maker', bio: 'I share tools.',
   city: 'Colombo', memberSince: '2026-12-01T00:00:00Z', publicListingCount: 1,
+  completedHandovers: 1, reviewCount: 1, trustScore: 64,
 }
 const borrowRequest: borrowingApi.BorrowRequest = {
   id: 'request-1', listingId: 'item-1', listingTitle: 'Cordless drill',

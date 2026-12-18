@@ -6,4 +6,7 @@ public sealed record PublicProfileResponse(
     string? Bio,
     string? City,
     DateTime MemberSince,
-    int PublicListingCount);
+    int PublicListingCount,
+    int CompletedHandovers,
+    int ReviewCount,
+    int? TrustScore);

@@ -88,6 +88,12 @@ export function PublicProfilePage() {
         <div><p className="eyebrow">ShareCircle member</p><h1 id="member-name">{profile.displayName}</h1><p className="public-profile-since">Member since {new Date(profile.memberSince).toLocaleDateString(undefined, { year: 'numeric', month: 'long' })}</p>
           {profile.city && <p className="public-profile-city"><MapPin size={16} aria-hidden="true" /> {profile.city}</p>}
           {profile.bio && <p className="public-profile-bio">{profile.bio}</p>}
+          <div className="trust-summary" aria-label="Community trust">
+            <div><strong>{profile.trustScore === null ? 'Building trust' : `${profile.trustScore} / 100`}</strong><span>Community trust score</span></div>
+            <div><strong>{profile.completedHandovers}</strong><span>Completed handovers</span></div>
+            <div><strong>{profile.reviewCount}</strong><span>Member reviews</span></div>
+          </div>
+          <p className="trust-explanation">Based on completed handovers and ratings from other members. A new member has no score yet.</p>
           {account?.userId === profile.userId && <Link className="text-link" to="/profile/edit">Edit public profile <ArrowRight size={15} aria-hidden="true" /></Link>}
         </div>
       </section>

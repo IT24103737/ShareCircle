@@ -7,6 +7,9 @@ export interface PublicProfile {
   city: string | null
   memberSince: string
   publicListingCount: number
+  completedHandovers: number
+  reviewCount: number
+  trustScore: number | null
 }
 
 export interface PublicProfileInput {

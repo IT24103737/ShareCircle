@@ -8,9 +8,9 @@ namespace ShareCircle.Infrastructure.Services;
 
 internal sealed class PublicProfileService(ApplicationDbContext context) : IPublicProfileService
 {
-    public Task<PublicProfileResponse?> GetAsync(Guid userId, CancellationToken cancellationToken)
+    public async Task<PublicProfileResponse?> GetAsync(Guid userId, CancellationToken cancellationToken)
     {
-        return context.Users.AsNoTracking()
+        var profile = await context.Users.AsNoTracking()
             .Where(user => user.Id == userId && user.IsActive && user.EmailConfirmed && user.PhoneNumberConfirmed)
             .Select(user => new PublicProfileResponse(
                 user.Id,
@@ -19,8 +19,25 @@ internal sealed class PublicProfileService(ApplicationDbContext context) : IPubl
                 user.PublicCity,
                 user.CreatedAt,
                 context.ItemListings.Count(listing => listing.OwnerId == user.Id &&
-                    !listing.IsModerated && listing.Status != ListingStatus.Archived && listing.Category.IsActive)))
+                    !listing.IsModerated && listing.Status != ListingStatus.Archived && listing.Category.IsActive),
+                0, 0, null))
             .SingleOrDefaultAsync(cancellationToken);
+        if (profile is null) return null;
+
+        var loans = await context.BorrowRequests.CountAsync(item => item.Status == BorrowRequestStatus.Completed &&
+            (item.BorrowerId == userId || item.Listing.OwnerId == userId), cancellationToken);
+        var donations = await context.DonationRequests.CountAsync(item => item.Status == DonationRequestStatus.Completed &&
+            (item.RecipientId == userId || item.Listing.OwnerId == userId), cancellationToken);
+        var exchanges = await context.ExchangeRequests.CountAsync(item => item.Status == ExchangeRequestStatus.Completed &&
+            (item.RequesterId == userId || item.RequestedListing.OwnerId == userId), cancellationToken);
+        var ratings = await context.MemberReviews.AsNoTracking().Where(item => item.ReviewedUserId == userId)
+            .GroupBy(_ => 1).Select(group => new { Count = group.Count(), Average = group.Average(item => (double)item.Rating) })
+            .SingleOrDefaultAsync(cancellationToken);
+        var completed = loans + donations + exchanges;
+        // Reviews have limited weight until several independent transactions have been rated.
+        var score = completed == 0 ? (int?)null : Math.Clamp(50 + Math.Min(20, completed * 4) +
+            (int)Math.Round(((ratings?.Average ?? 3) - 3) * 15 * Math.Min(1d, (ratings?.Count ?? 0) / 3d)), 0, 100);
+        return profile with { CompletedHandovers = completed, ReviewCount = ratings?.Count ?? 0, TrustScore = score };
     }
 
     public async Task<PublicProfileResponse?> UpdateAsync(Guid userId, PublicProfileRequest request, CancellationToken cancellationToken)

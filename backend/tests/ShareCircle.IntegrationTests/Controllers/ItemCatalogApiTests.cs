@@ -443,6 +443,9 @@ public sealed class ItemCatalogApiTests : IClassFixture<DatabaseFixture>, IAsync
         Assert.Null(initial.Bio);
         Assert.Null(initial.City);
         Assert.Equal(1, initial.PublicListingCount);
+        Assert.Equal(0, initial.CompletedHandovers);
+        Assert.Equal(0, initial.ReviewCount);
+        Assert.Null(initial.TrustScore);
 
         using var guestUpdate = await _guest.PutAsJsonAsync("/api/users/me/public-profile", new PublicProfileRequest
         {
@@ -756,6 +759,10 @@ public sealed class ItemCatalogApiTests : IClassFixture<DatabaseFixture>, IAsync
         var page = await _guest.GetFromJsonAsync<MemberReviewPage>($"/api/reviews/members/{ownerId}");
         Assert.Equal(5, Assert.Single(page!.Items).Rating);
         Assert.Equal(5, page.AverageRating);
+        var ownerProfile = await _guest.GetFromJsonAsync<PublicProfileResponse>($"/api/users/{ownerId}/profile");
+        Assert.Equal(1, ownerProfile!.CompletedHandovers);
+        Assert.Equal(1, ownerProfile.ReviewCount);
+        Assert.Equal(64, ownerProfile.TrustScore);
         Assert.DoesNotContain((await recipient.GetFromJsonAsync<List<ReviewOpportunity>>("/api/reviews/opportunities"))!,
             item => item.TransactionId == donation.Id);
         Assert.NotEqual(ownerId, recipientId);
