@@ -759,6 +759,13 @@ public sealed class ItemCatalogApiTests : IClassFixture<DatabaseFixture>, IAsync
         var page = await _guest.GetFromJsonAsync<MemberReviewPage>($"/api/reviews/members/{ownerId}");
         Assert.Equal(5, Assert.Single(page!.Items).Rating);
         Assert.Equal(5, page.AverageRating);
+        var ownerImpact = await owner.GetFromJsonAsync<MemberDashboardResponse>("/api/dashboard");
+        var recipientImpact = await recipient.GetFromJsonAsync<MemberDashboardResponse>("/api/dashboard");
+        Assert.Equal(1, ownerImpact!.CompletedDonations);
+        Assert.Equal(1, recipientImpact!.CompletedDonations);
+        Assert.Equal(0, ownerImpact.CompletedBorrowing);
+        Assert.Equal(0, ownerImpact.CompletedExchanges);
+        Assert.Equal(1, ownerImpact.CompletedHandovers);
         var ownerProfile = await _guest.GetFromJsonAsync<PublicProfileResponse>($"/api/users/{ownerId}/profile");
         Assert.Equal(1, ownerProfile!.CompletedHandovers);
         Assert.Equal(1, ownerProfile.ReviewCount);

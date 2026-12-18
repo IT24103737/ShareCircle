@@ -1,5 +1,6 @@
 .dashboard-summary { margin-top: 2rem; }
 .dashboard-summary h2 { font-size: 1.35rem; margin-bottom: 1rem; }
+.dashboard-impact-note { color: var(--muted); line-height: 1.5; margin: 0 0 1rem; max-width: 65ch; }
 .dashboard-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 12px; }
 .dashboard-tile { display: flex; flex-direction: column; gap: .5rem; padding: 1rem; border: 1px solid var(--line); border-radius: 14px; background: var(--surface); color: inherit; text-decoration: none; }
 .dashboard-tile strong { color: var(--mint); font-size: 2rem; line-height: 1; }

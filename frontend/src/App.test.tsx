@@ -172,7 +172,8 @@ beforeEach(() => {
   vi.mocked(profilesApi.getPublicProfile).mockResolvedValue(publicProfile)
   vi.mocked(dashboardApi.getMemberDashboard).mockResolvedValue({ activeListings: 2, archivedListings: 1,
     incomingBorrowing: 3, incomingDonations: 0, incomingExchanges: 1, outgoingRequests: 2,
-    completedHandovers: 4, unreadMessages: 1 })
+    completedHandovers: 4, unreadMessages: 1, completedBorrowing: 2,
+    completedDonations: 1, completedExchanges: 1 })
   vi.mocked(profilesApi.getMemberReviews).mockResolvedValue({ items: [], page: 1, pageSize: 20, totalCount: 0, averageRating: null })
   vi.mocked(profilesApi.getReviewOpportunities).mockResolvedValue([])
   vi.mocked(profilesApi.getMyPublicProfile).mockResolvedValue({ ...publicProfile, userId: 'member', displayName: 'ShareCircle member', bio: null, city: null })
@@ -241,6 +242,10 @@ describe('ShareCircle browser authentication', () => {
     expect(await screen.findByText('Active listings')).toBeInTheDocument()
     expect(screen.getByRole('link', { name: '2 Active listings' })).toHaveAttribute('href', '/listings/mine')
     expect(screen.getByRole('link', { name: '1 Unread messages' })).toHaveAttribute('href', '/messages')
+    expect(screen.getByRole('heading', { name: 'Your sharing impact' })).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: '2 Completed borrows' })).toHaveAttribute('href', '/borrowing')
+    expect(screen.getByRole('link', { name: '1 Completed donations' })).toHaveAttribute('href', '/donations')
+    expect(screen.getByRole('link', { name: '1 Completed exchanges' })).toHaveAttribute('href', '/exchanges')
     expect(dashboardApi.getMemberDashboard).toHaveBeenCalledWith('restored')
   })
 

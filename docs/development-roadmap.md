@@ -83,7 +83,7 @@ Optional features must not delay the core application.
 Subject to core application progress:
 
 - [x] Community Trust Score
-- [ ] Sustainability dashboard
+- [x] Sustainability dashboard
 - [ ] QR handover verification
 - [ ] Community Request Board
 - [ ] Digital Condition Passport

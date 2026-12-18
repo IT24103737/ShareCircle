@@ -152,6 +152,15 @@ export function DashboardPage() {
         <Link className="dashboard-tile" to={`/members/${profile.userId}`}><strong>{summary.completedHandovers}</strong>{' '}<span>Completed handovers</span></Link>
       </div>}
     </section>
+    {summary && <section className="dashboard-summary" aria-labelledby="sustainability-heading">
+      <h2 id="sustainability-heading">Your sharing impact</h2>
+      <p className="dashboard-impact-note">Completed handovers keep useful items circulating in the community. These counts reflect real activity, not estimated carbon savings.</p>
+      <div className="dashboard-grid">
+        <Link className="dashboard-tile" to="/borrowing"><strong>{summary.completedBorrowing}</strong>{' '}<span>Completed borrows</span></Link>
+        <Link className="dashboard-tile" to="/donations"><strong>{summary.completedDonations}</strong>{' '}<span>Completed donations</span></Link>
+        <Link className="dashboard-tile" to="/exchanges"><strong>{summary.completedExchanges}</strong>{' '}<span>Completed exchanges</span></Link>
+      </div>
+    </section>}
     <div className="dashboard-listings"><Link className="button button-primary" to="/listings/new">List an item <ArrowRight size={17} aria-hidden="true" /></Link><Link className="text-link" to="/listings/mine">Manage my listings</Link><Link className="text-link" to="/borrowing">Borrowing requests</Link><Link className="text-link" to="/donations">Donation requests</Link><Link className="text-link" to="/exchanges">Exchange requests</Link><Link className="text-link" to="/messages">Messages</Link><Link className="text-link" to="/wishlist">My wishlist</Link><Link className="text-link" to="/profile/edit">Edit public profile</Link><Link className="text-link" to="/listings">Browse community items</Link></div>
   </>
 }

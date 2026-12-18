@@ -42,6 +42,7 @@ internal sealed class MemberDashboardService(ApplicationDbContext context) : IMe
             cancellationToken);
         return new MemberDashboardResponse(active, archived, incomingBorrowing, incomingDonations,
             incomingExchanges, outgoingBorrowing + outgoingDonations + outgoingExchanges,
-            completedBorrowing + completedDonations + completedExchanges, unreadMessages);
+            completedBorrowing + completedDonations + completedExchanges, unreadMessages,
+            completedBorrowing, completedDonations, completedExchanges);
     }
 }

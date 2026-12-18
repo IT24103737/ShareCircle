@@ -9,6 +9,9 @@ export interface MemberDashboard {
   outgoingRequests: number
   completedHandovers: number
   unreadMessages: number
+  completedBorrowing: number
+  completedDonations: number
+  completedExchanges: number
 }
 
 export interface AdminDashboard {
