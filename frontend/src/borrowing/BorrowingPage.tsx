@@ -113,8 +113,10 @@ export function BorrowHandoverScanPage({ kind = 'handover' }: { kind?: 'handover
   }
   return <ItemShell><div className="items-heading"><div><p className="eyebrow">Borrowing {kind === 'return' ? 'return' : 'handover'}</p><h1>Confirm {kind === 'return' ? 'return' : 'receipt'}</h1></div></div>
     <p role="status">{message || (id && token ? `Check that you have received the item, then confirm ${kind === 'return' ? 'the return' : 'receipt'} below.` : 'This QR link is missing or has already been opened.')}</p>
-    {id && token && !message && <button className="button button-primary" type="button" onClick={() => { void confirmReceipt() }}>Confirm {kind === 'return' ? 'return' : 'receipt'}</button>}
-    <Link className="text-link" to="/borrowing">View borrowing requests <ArrowRight size={16} aria-hidden="true" /></Link>
+    <div className="borrow-scan-actions">
+      {id && token && !message && <button className="button button-primary" type="button" onClick={() => { void confirmReceipt() }}>Confirm {kind === 'return' ? 'return' : 'receipt'}</button>}
+      <Link className="text-link" to="/borrowing">View borrowing requests <ArrowRight size={16} aria-hidden="true" /></Link>
+    </div>
   </ItemShell>
 }
 

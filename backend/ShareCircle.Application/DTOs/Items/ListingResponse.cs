@@ -20,6 +20,7 @@ public sealed record ListingResponse(
 {
     public bool CanRestore { get; init; } = true;
     public bool IsModerated { get; init; }
+    public bool IsOnLoan { get; init; }
 }
 
 public sealed record ListingPage(

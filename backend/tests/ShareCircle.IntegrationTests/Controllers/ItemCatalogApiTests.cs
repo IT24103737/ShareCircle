@@ -657,6 +657,13 @@ public sealed class ItemCatalogApiTests : IClassFixture<DatabaseFixture>, IAsync
         using var receipt = await borrower.PostAsync($"{path}/handover/confirm-receipt", null);
         Assert.Equal(BorrowingTransactionStatus.Active,
             (await receipt.Content.ReadFromJsonAsync<BorrowRequestResponse>())!.TransactionStatus);
+        var ownerListingsOnLoan = await owner.GetFromJsonAsync<ListingPage>($"{ListingsPath}/mine");
+        Assert.True(ownerListingsOnLoan!.Items.Single(item => item.Id == listing.Id).IsOnLoan);
+        Assert.True((await _guest.GetFromJsonAsync<ListingResponse>($"{ListingsPath}/{listing.Id}"))!.IsOnLoan);
+        Assert.DoesNotContain((await _guest.GetFromJsonAsync<ListingPage>($"{ListingsPath}?isAvailable=true"))!.Items,
+            item => item.Id == listing.Id);
+        Assert.Contains((await _guest.GetFromJsonAsync<ListingPage>($"{ListingsPath}?isAvailable=false"))!.Items,
+            item => item.Id == listing.Id);
         using var cancelActive = await borrower.PostAsync($"{path}/cancel", null);
         Assert.Equal(HttpStatusCode.Conflict, cancelActive.StatusCode);
         using var wrongReturn = await owner.PostAsync($"{path}/return/request", null);
@@ -665,6 +672,7 @@ public sealed class ItemCatalogApiTests : IClassFixture<DatabaseFixture>, IAsync
         using var startReturn = await borrower.PostAsync($"{path}/return/request", null);
         Assert.Equal(BorrowingTransactionStatus.ReturnPending,
             (await startReturn.Content.ReadFromJsonAsync<BorrowRequestResponse>())!.TransactionStatus);
+        Assert.True((await _guest.GetFromJsonAsync<ListingResponse>($"{ListingsPath}/{listing.Id}"))!.IsOnLoan);
         using var wrongConfirmation = await borrower.PostAsync($"{path}/return/confirm", null);
         Assert.Equal(HttpStatusCode.NotFound, wrongConfirmation.StatusCode);
         using var finish = await owner.PostAsync($"{path}/return/confirm", null);
@@ -672,6 +680,8 @@ public sealed class ItemCatalogApiTests : IClassFixture<DatabaseFixture>, IAsync
         Assert.Equal(HttpStatusCode.OK, finish.StatusCode);
         Assert.Equal(BorrowRequestStatus.Completed, completed!.Status);
         Assert.Equal(BorrowingTransactionStatus.Completed, completed.TransactionStatus);
+        Assert.False((await owner.GetFromJsonAsync<ListingPage>($"{ListingsPath}/mine"))!.Items
+            .Single(item => item.Id == listing.Id).IsOnLoan);
         using var newApproval = await owner.PostAsync($"/api/borrowing/{overlapping.Id}/approve", null);
         Assert.Equal(HttpStatusCode.OK, newApproval.StatusCode);
     }

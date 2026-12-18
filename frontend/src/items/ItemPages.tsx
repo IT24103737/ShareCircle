@@ -42,6 +42,7 @@ export function ItemShell({ children }: { children: ReactNode }) {
 }
 
 export function ListingCard({ listing, owner = false }: { listing: Listing; owner?: boolean }) {
+  const availability = listing.isOnLoan ? 'On loan' : listing.status
   return <article className="listing-card">
     <div className="listing-card-mark" aria-hidden="true">{listing.hasPhoto ? <img src={listingPhotoUrl(listing)} alt="" loading="lazy" /> : <PackageOpen size={31} />}</div>
     <div className="listing-card-body">
@@ -51,7 +52,7 @@ export function ListingCard({ listing, owner = false }: { listing: Listing; owne
       <p className="listing-excerpt">{listing.description}</p>
       <div className="listing-card-foot"><span><MapPin size={15} aria-hidden="true" /> {listing.city}</span><span>{label(listing.condition)}</span></div>
       {!owner && <Link className="text-link listing-member-link" to={`/members/${listing.ownerId}`}>View member profile <ArrowRight size={14} aria-hidden="true" /></Link>}
-      {owner && <div className="listing-owner-actions"><span>{listing.status}</span>{listing.status !== 'Archived' && <Link className="text-link" to={`/listings/${listing.id}/edit`}>Edit listing <ArrowRight size={15} aria-hidden="true" /></Link>}</div>}
+      {owner && <div className="listing-owner-actions"><span>{availability}</span>{listing.status !== 'Archived' && <Link className="text-link" to={`/listings/${listing.id}/edit`}>Edit listing <ArrowRight size={15} aria-hidden="true" /></Link>}</div>}
     </div>
   </article>
 }
@@ -262,7 +263,8 @@ export function ListingDetailPage() {
     {!error && !listing && <p role="status">Loading listing…</p>}
     {listing && <article className="listing-detail">
       <div className="listing-detail-mark" aria-hidden="true">{listing.hasPhoto ? <img src={listingPhotoUrl(listing)} alt="" /> : <PackageOpen size={60} />}</div>
-      <div><div className="listing-meta"><span className="listing-pill">{listing.listingType}</span><span>{listing.categoryName}</span></div><h1>{listing.title}</h1><p className="listing-lead">{listing.description}</p><dl className="listing-facts"><div><dt>Condition</dt><dd>{label(listing.condition)}</dd></div><div><dt>Availability</dt><dd>{listing.status}</dd></div><div><dt>City</dt><dd>{listing.city}</dd></div><div><dt>Member</dt><dd><Link className="text-link" to={`/members/${listing.ownerId}`}>View public profile</Link></dd></div></dl>
+      <div><div className="listing-meta"><span className="listing-pill">{listing.listingType}</span><span>{listing.categoryName}</span></div><h1>{listing.title}</h1><p className="listing-lead">{listing.description}</p><dl className="listing-facts"><div><dt>Condition</dt><dd>{label(listing.condition)}</dd></div><div><dt>Availability</dt><dd>{listing.isOnLoan ? 'On loan' : listing.status}</dd></div><div><dt>City</dt><dd>{listing.city}</dd></div><div><dt>Member</dt><dd><Link className="text-link" to={`/members/${listing.ownerId}`}>View public profile</Link></dd></div></dl>
+        {listing.isOnLoan && <p className="listing-availability-note">This item is with a borrower now. You can request future dates that do not overlap an approved reservation.</p>}
         {profile?.userId === listing.ownerId ? <Link className="button button-primary" to={`/listings/${listing.id}/edit`}>Edit your listing</Link> : status === 'authenticated' ? <button className="button button-outline" type="button" onClick={() => { void toggleWishlist() }} disabled={saving || saved === null}><Heart size={17} fill={saved ? 'currentColor' : 'none'} aria-hidden="true" /> {saved ? 'Remove from wishlist' : 'Save to wishlist'}</button> : <Link className="button button-outline" to="/login" state={{ from: `/listings/${listing.id}` }}>Log in to {listing.listingType === 'Borrow' ? 'borrow or save' : listing.listingType === 'Donate' ? 'request or save' : 'exchange or save'}</Link>}
         {status === 'authenticated' && profile?.userId !== listing.ownerId && <button className="button button-outline message-owner-button" type="button" disabled={messageBusy} onClick={() => { void messageOwner() }}>{messageBusy ? 'Opening…' : 'Message owner'}</button>}
         {status === 'authenticated' && profile?.userId !== listing.ownerId && listing.listingType === 'Borrow' && listing.status === 'Available' && <form className="borrow-form" onSubmit={requestBorrow}>
@@ -363,7 +365,7 @@ export function MyListingsPage() {
     <div className="items-heading"><div><p className="eyebrow">Your contributions</p><h1>My listings</h1><p>Manage the things you’re sharing with your community.</p></div><Link className="button button-primary" to="/listings/new"><Plus size={18} aria-hidden="true" /> List an item</Link></div>
     {error && <FormMessages errors={[error]} />}
     {!error && !result && <p role="status">Loading your listings…</p>}
-    {result && (result.items.length ? <div className="listing-grid">{result.items.map((item) => <div key={item.id}><ListingCard listing={item} owner />{item.status === 'Archived'
+    {result && (result.items.length ? <div className="listing-grid my-listing-grid">{result.items.map((item) => <div className="owner-listing-entry" key={item.id}><ListingCard listing={item} owner />{item.status === 'Archived'
       ? item.canRestore === false ? <p className="listing-restoration-note">Transferred item · cannot relist</p>
         : <button className="archive-button" disabled={busyId === item.id} onClick={() => { void restore(item) }} type="button">{busyId === item.id ? 'Relisting…' : `Relist ${item.title}`}</button>
       : <button className="archive-button" disabled={busyId === item.id} onClick={() => { void archive(item) }} type="button">{busyId === item.id ? 'Archiving…' : `Archive ${item.title}`}</button>}</div>)}</div> : <div className="listing-empty"><PackageOpen size={38} aria-hidden="true" /><h2>No listings yet</h2><p>Your listings will appear here after you create one.</p></div>)}

@@ -61,17 +61,26 @@ internal sealed class ItemCatalogService(ApplicationDbContext context) : IItemCa
 
         if (query.IsAvailable is bool available)
         {
-            var status = available ? ListingStatus.Available : ListingStatus.Unavailable;
-            listings = listings.Where(listing => listing.Status == status);
+            listings = available
+                ? listings.Where(listing => listing.Status == ListingStatus.Available &&
+                    !context.BorrowingTransactions.Any(transaction => transaction.ListingId == listing.Id &&
+                        (transaction.Status == BorrowingTransactionStatus.Active ||
+                         transaction.Status == BorrowingTransactionStatus.ReturnPending)))
+                : listings.Where(listing => listing.Status == ListingStatus.Unavailable ||
+                    context.BorrowingTransactions.Any(transaction => transaction.ListingId == listing.Id &&
+                        (transaction.Status == BorrowingTransactionStatus.Active ||
+                         transaction.Status == BorrowingTransactionStatus.ReturnPending)));
         }
 
         return ReadPageAsync(listings, query, cancellationToken);
     }
 
-    public Task<ListingResponse?> GetPublicListingAsync(Guid id, CancellationToken cancellationToken)
+    public async Task<ListingResponse?> GetPublicListingAsync(Guid id, CancellationToken cancellationToken)
     {
-        return PublicListings().Where(listing => listing.Id == id)
+        var listing = await PublicListings().Where(item => item.Id == id)
             .Select(ProjectListing).SingleOrDefaultAsync(cancellationToken);
+        if (listing is null) return null;
+        return (await MarkOnLoanAsync([listing], cancellationToken))[0];
     }
 
     public async Task<ListingPage> GetOwnerListingsAsync(Guid ownerId, ListingPageQuery query, CancellationToken cancellationToken)
@@ -301,7 +310,7 @@ internal sealed class ItemCatalogService(ApplicationDbContext context) : IItemCa
             context.Users.Any(owner => owner.Id == listing.OwnerId && owner.IsActive &&
                 owner.EmailConfirmed && owner.PhoneNumberConfirmed));
 
-    private static async Task<ListingPage> ReadPageAsync(
+    private async Task<ListingPage> ReadPageAsync(
         IQueryable<ItemListing> listings, ListingPageQuery query, CancellationToken cancellationToken)
     {
         var count = await listings.CountAsync(cancellationToken);
@@ -317,7 +326,21 @@ internal sealed class ItemCatalogService(ApplicationDbContext context) : IItemCa
             .Take(query.PageSize)
             .Select(ProjectListing)
             .ToListAsync(cancellationToken);
-        return new ListingPage(items, query.Page, query.PageSize, count);
+        return new ListingPage(await MarkOnLoanAsync(items, cancellationToken), query.Page, query.PageSize, count);
+    }
+
+    private async Task<IReadOnlyList<ListingResponse>> MarkOnLoanAsync(
+        IReadOnlyList<ListingResponse> items, CancellationToken cancellationToken)
+    {
+        var ids = items.Where(item => item.ListingType == ListingType.Borrow && item.Status != ListingStatus.Archived)
+            .Select(item => item.Id).ToArray();
+        if (ids.Length == 0) return items;
+        var onLoan = (await context.BorrowingTransactions.AsNoTracking()
+            .Where(transaction => ids.Contains(transaction.ListingId) &&
+                (transaction.Status == BorrowingTransactionStatus.Active ||
+                 transaction.Status == BorrowingTransactionStatus.ReturnPending))
+            .Select(transaction => transaction.ListingId).Distinct().ToListAsync(cancellationToken)).ToHashSet();
+        return items.Select(item => item with { IsOnLoan = onLoan.Contains(item.Id) }).ToArray();
     }
 
     private Task<ItemListing?> FindOwnedListingAsync(Guid ownerId, Guid id, CancellationToken cancellationToken)

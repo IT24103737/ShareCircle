@@ -60,9 +60,15 @@ approved requests, so previously approved local requests can continue through
 handover. Each transition checks the signed-in participant and expected state.
 Cancellation is available for pending requests or reserved transactions before
 the borrower confirms receipt. Completing a return changes the request to
-Completed, releasing the date reservation. Donation requests and exchanges
-remain later Day 4 work. The current confirmations are self-reported; physical
-proof such as a transaction QR code is planned for a later milestone.
+Completed, releasing the date reservation. Borrowing handover and return can
+also be confirmed with [short-lived QR codes](qr-handover.md).
+
+The listing's stored Available setting remains unchanged during a loan so
+non-overlapping future dates can still be requested. The API reports `isOnLoan`
+from an Active or ReturnPending borrowing transaction. **My listings** and the
+public item detail show **On loan** while the item is out. The public
+availability filter excludes it from **Available** results until return is
+confirmed; it appears in **Unavailable** results during that period.
 
 Run the full backend suite with `dotnet test backend/ShareCircle.slnx` against
 the guarded `sharecircle_test` database. The integration tests include

@@ -26,6 +26,7 @@ export interface Listing {
   hasPhoto: boolean
   canRestore?: boolean
   isModerated?: boolean
+  isOnLoan?: boolean
 }
 
 export interface ListingPage {

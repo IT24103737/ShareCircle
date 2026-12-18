@@ -18,6 +18,10 @@
 .listing-count { margin: 27px 0 16px; color: var(--muted); font-size: 14px; }
 .listing-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 19px; }
 .listing-card { height: 100%; overflow: hidden; background: var(--surface); border: 1px solid var(--line); border-radius: 16px; }
+.owner-listing-entry { display: flex; flex-direction: column; min-width: 0; gap: 12px; }
+.my-listing-grid .listing-card { height: auto; flex: 1; }
+.my-listing-grid .archive-button, .my-listing-grid .listing-restoration-note { align-self: flex-start; margin: 0 0 4px; }
+.listing-availability-note { color: var(--muted); line-height: 1.5; margin: 0 0 18px; }
 .listing-card-mark, .listing-detail-mark { display: grid; place-items: center; background: linear-gradient(140deg, #294431, #1e332b 70%); color: var(--mint); }
 .listing-card-mark { height: 135px; }
 .listing-card-mark img, .listing-detail-mark img { width: 100%; height: 100%; object-fit: cover; }
