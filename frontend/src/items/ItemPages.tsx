@@ -46,7 +46,7 @@ export function ListingCard({ listing, owner = false }: { listing: Listing; owne
   return <article className="listing-card">
     <div className="listing-card-mark" aria-hidden="true">{listing.hasPhoto ? <img src={listingPhotoUrl(listing)} alt="" loading="lazy" /> : <PackageOpen size={31} />}</div>
     <div className="listing-card-body">
-      <div className="listing-meta"><span className="listing-pill">{listing.listingType}</span><span>{listing.categoryName}</span></div>
+      <div className="listing-meta"><span className="listing-pill">{listing.listingType}</span>{!owner && listing.isOnLoan && <span className="listing-loan-pill">On loan</span>}<span>{listing.categoryName}</span></div>
       <h2>{listing.status === 'Archived' || listing.isModerated ? listing.title : <Link to={`/listings/${listing.id}`}>{listing.title}</Link>}</h2>
       {owner && listing.isModerated && <p>Hidden by moderation. Contact an administrator for review.</p>}
       <p className="listing-excerpt">{listing.description}</p>

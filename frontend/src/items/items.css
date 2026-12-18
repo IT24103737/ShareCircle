@@ -28,6 +28,7 @@
 .listing-card-body { padding: 20px; }
 .listing-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; color: var(--muted); font-size: 13px; }
 .listing-pill { color: var(--mint); background: #2a4735; padding: 5px 10px; border-radius: 99px; font-weight: 700; }
+.listing-loan-pill { color: #ffe0b2; background: #59422a; padding: 5px 10px; border-radius: 99px; font-weight: 700; }
 .listing-card h2 { font-size: 20px; margin: 14px 0 7px; line-height: 1.25; }
 .listing-card h2 a:hover { color: var(--mint); }
 .listing-excerpt { color: var(--muted); line-height: 1.45; min-height: 2.9em; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; overflow-wrap: anywhere; }

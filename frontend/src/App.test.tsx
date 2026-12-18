@@ -460,6 +460,15 @@ describe('item discovery and listing management', () => {
     expect(screen.getByRole('button', { name: 'Archive Cordless drill' })).toBeInTheDocument()
   })
 
+  it('labels an on-loan listing in public discovery even with the Any filter', async () => {
+    vi.mocked(itemsApi.getListings).mockResolvedValue({
+      items: [{ ...listing, isOnLoan: true }], page: 1, pageSize: 20, totalCount: 1,
+    })
+    open('/listings')
+    expect(await screen.findByText('On loan')).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Cordless drill' })).toBeInTheDocument()
+  })
+
   it('saves another member’s item and opens the private wishlist', async () => {
     vi.mocked(api.refreshBrowserSession).mockResolvedValue({ accessToken: 'restored', accessTokenExpiresAt: expiresLater() })
     const neighborItem = { ...listing, ownerId: 'neighbor' }
