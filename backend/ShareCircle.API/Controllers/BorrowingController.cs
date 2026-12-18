@@ -77,6 +77,18 @@ public sealed class BorrowingController(IBorrowRequestService borrowing, IBorrow
     public Task<ActionResult<BorrowRequestResponse>> ConfirmReturn(Guid id, CancellationToken cancellationToken) =>
         Apply(() => borrowing.ConfirmReturnAsync(UserId, id, cancellationToken));
 
+    [HttpGet("{id:guid}/return/qr")]
+    public async Task<ActionResult<BorrowHandoverQr>> ReturnQr(Guid id, CancellationToken cancellationToken)
+    {
+        var result = await qr.IssueReturnAsync(UserId, id, cancellationToken);
+        return result is null ? NotFound() : Ok(result);
+    }
+
+    [HttpPost("{id:guid}/return/qr/redeem")]
+    public Task<ActionResult<BorrowRequestResponse>> RedeemReturnQr(Guid id,
+        [FromBody] RedeemBorrowHandoverQr request, CancellationToken cancellationToken) =>
+        Apply(() => qr.RedeemReturnAsync(UserId, id, request.Token, cancellationToken));
+
     private async Task<ActionResult<BorrowRequestResponse>> Apply(Func<Task<BorrowWriteResult>> action)
     {
         var result = await action();

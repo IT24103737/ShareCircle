@@ -7,7 +7,7 @@ import { useAuth } from '../auth/session'
 import { FormMessages } from '../components/AuthLayout'
 import { ItemShell, PageNav } from '../items/ItemPages'
 import { useNotifications } from '../notifications/session'
-import { changeBorrowRequest, getBorrowHandoverQr, getBorrowRequests, redeemBorrowHandoverQr } from './api'
+import { changeBorrowRequest, getBorrowHandoverQr, getBorrowRequests, getBorrowReturnQr, redeemBorrowHandoverQr, redeemBorrowReturnQr } from './api'
 import type { BorrowAction, BorrowRequest, BorrowRequestPage } from './api'
 import './borrowing.css'
 
@@ -87,7 +87,7 @@ export function BorrowingPage() {
   </ItemShell>
 }
 
-export function BorrowHandoverScanPage() {
+export function BorrowHandoverScanPage({ kind = 'handover' }: { kind?: 'handover' | 'return' }) {
   const { accessToken } = useAuth()
   const location = useLocation()
   const navigate = useNavigate()
@@ -101,17 +101,19 @@ export function BorrowHandoverScanPage() {
     if (!accessToken || !id || !token || busy) return
     setBusy(true)
     setMessage('Confirming receipt…')
-    navigate('/borrowing/scan', { replace: true })
+    navigate(kind === 'return' ? '/borrowing/return/scan' : '/borrowing/scan', { replace: true })
     try {
-      await redeemBorrowHandoverQr(accessToken, id, token)
-      setMessage('Receipt confirmed. Your borrowing request is now active.')
+      if (kind === 'return') await redeemBorrowReturnQr(accessToken, id, token)
+      else await redeemBorrowHandoverQr(accessToken, id, token)
+      setMessage(kind === 'return' ? 'Return confirmed. This borrowing is complete.'
+        : 'Receipt confirmed. Your borrowing request is now active.')
     } catch {
-      setMessage('This handover code is invalid, expired, or already used. Ask the owner for a new code.')
+      setMessage(`This QR code is invalid, expired, or already used. Ask the ${kind === 'return' ? 'borrower' : 'owner'} for a new code.`)
     } finally { setBusy(false) }
   }
-  return <ItemShell><div className="items-heading"><div><p className="eyebrow">Borrowing handover</p><h1>Confirm receipt</h1></div></div>
-    <p role="status">{message || (id && token ? 'Check that you have received the item, then confirm below.' : 'This handover link is missing or has already been opened.')}</p>
-    {id && token && !message && <button className="button button-primary" type="button" onClick={() => { void confirmReceipt() }}>Confirm receipt</button>}
+  return <ItemShell><div className="items-heading"><div><p className="eyebrow">Borrowing {kind === 'return' ? 'return' : 'handover'}</p><h1>Confirm {kind === 'return' ? 'return' : 'receipt'}</h1></div></div>
+    <p role="status">{message || (id && token ? `Check that you have received the item, then confirm ${kind === 'return' ? 'the return' : 'receipt'} below.` : 'This QR link is missing or has already been opened.')}</p>
+    {id && token && !message && <button className="button button-primary" type="button" onClick={() => { void confirmReceipt() }}>Confirm {kind === 'return' ? 'return' : 'receipt'}</button>}
     <Link className="text-link" to="/borrowing">View borrowing requests <ArrowRight size={16} aria-hidden="true" /></Link>
   </ItemShell>
 }
@@ -129,12 +131,13 @@ function RequestCard({ request, direction, busy, act }: {
   const [copyNotice, setCopyNotice] = useState('')
   const [qrExpires, setQrExpires] = useState('')
 
-  async function showQr() {
+  async function showQr(kind: 'handover' | 'return') {
     if (!accessToken) return
     setQrError('')
     try {
-      const code = await getBorrowHandoverQr(accessToken, request.id)
-      const link = new URL('/borrowing/scan', window.location.origin)
+      const code = kind === 'return' ? await getBorrowReturnQr(accessToken, request.id)
+        : await getBorrowHandoverQr(accessToken, request.id)
+      const link = new URL(kind === 'return' ? '/borrowing/return/scan' : '/borrowing/scan', window.location.origin)
       link.hash = new URLSearchParams({ id: request.id, token: code.token }).toString()
       setQrImage(await QRCode.toDataURL(link.toString(), { width: 220, margin: 2 }))
       setQrLink(link.toString())
@@ -164,14 +167,16 @@ function RequestCard({ request, direction, busy, act }: {
       {direction === 'outgoing' && request.status === 'Approved' && request.transactionStatus === 'Reserved' && request.ownerHandoverConfirmed &&
         <button className="button button-primary" type="button" disabled={busy} onClick={() => { void act(request.id, 'handover/confirm-receipt') }}>Confirm receipt</button>}
       {direction === 'incoming' && request.status === 'Approved' && request.transactionStatus === 'Reserved' && request.ownerHandoverConfirmed &&
-        <button className="button button-outline" type="button" onClick={() => { void showQr() }}>Show handover QR</button>}
+        <button className="button button-outline" type="button" onClick={() => { void showQr('handover') }}>Show handover QR</button>}
       {direction === 'outgoing' && request.transactionStatus === 'Active' &&
         <button className="button button-primary" type="button" disabled={busy} onClick={() => { void act(request.id, 'return/request') }}>Start return</button>}
+      {direction === 'outgoing' && request.transactionStatus === 'ReturnPending' &&
+        <button className="button button-outline" type="button" onClick={() => { void showQr('return') }}>Show return QR</button>}
       {direction === 'incoming' && request.transactionStatus === 'ReturnPending' &&
         <button className="button button-primary" type="button" disabled={busy} onClick={() => { void act(request.id, 'return/confirm') }}>Confirm return</button>}
       {(request.status === 'Pending' || (request.status === 'Approved' && request.transactionStatus === 'Reserved')) && <button className="text-link" type="button" disabled={busy} onClick={() => { void act(request.id, 'cancel') }}>Cancel request</button>}
     </div>
     {qrError && <p role="alert">{qrError}</p>}
-    {qrImage && <div className="handover-qr"><img src={qrImage} alt="Borrowing handover QR code" /><p>Borrower: scan this code while signed in. Expires at {new Date(qrExpires).toLocaleTimeString()}.</p><button className="text-link" type="button" onClick={() => { void navigator.clipboard.writeText(qrLink).then(() => setCopyNotice('Link copied.'), () => setCopyNotice('Could not copy the link in this browser.')) }}>Copy scan link for local testing</button>{copyNotice && <p role="status">{copyNotice}</p>}</div>}
+    {qrImage && <div className="handover-qr"><img src={qrImage} alt="Borrowing QR code" /><p>{direction === 'outgoing' ? 'Owner' : 'Borrower'}: scan this code while signed in. Expires at {new Date(qrExpires).toLocaleTimeString()}.</p><button className="text-link" type="button" onClick={() => { void navigator.clipboard.writeText(qrLink).then(() => setCopyNotice('Link copied.'), () => setCopyNotice('Could not copy the link in this browser.')) }}>Copy scan link for local testing</button>{copyNotice && <p role="status">{copyNotice}</p>}</div>}
   </article>
 }

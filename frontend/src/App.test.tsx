@@ -67,6 +67,8 @@ vi.mock('./borrowing/api', () => ({
   changeBorrowRequest: vi.fn(),
   getBorrowHandoverQr: vi.fn(),
   redeemBorrowHandoverQr: vi.fn(),
+  getBorrowReturnQr: vi.fn(),
+  redeemBorrowReturnQr: vi.fn(),
 }))
 
 vi.mock('./donations/api', () => ({
@@ -268,10 +270,20 @@ describe('ShareCircle browser authentication', () => {
     const user = userEvent.setup()
     render(<StrictMode><MemoryRouter initialEntries={['/borrowing/scan#id=request-1&token=handover-code']}><App /><CurrentLocation /></MemoryRouter></StrictMode>)
     await fillLogin(user)
-    expect(await screen.findByText('Check that you have received the item, then confirm below.')).toBeInTheDocument()
+    expect(await screen.findByText('Check that you have received the item, then confirm receipt below.')).toBeInTheDocument()
     await user.click(screen.getByRole('button', { name: 'Confirm receipt' }))
     expect(await screen.findByText('Receipt confirmed. Your borrowing request is now active.')).toBeInTheDocument()
     expect(borrowingApi.redeemBorrowHandoverQr).toHaveBeenCalledTimes(1)
+  })
+
+  it('requires the owner to confirm a borrowing return from the QR link', async () => {
+    vi.mocked(api.refreshBrowserSession).mockResolvedValue({ accessToken: 'restored', accessTokenExpiresAt: expiresLater() })
+    vi.mocked(borrowingApi.redeemBorrowReturnQr).mockResolvedValue({ ...borrowRequest, status: 'Completed', transactionStatus: 'Completed' })
+    const user = open('/borrowing/return/scan#id=request-1&token=return-code')
+    await user.click(await screen.findByRole('button', { name: 'Confirm return' }))
+    expect(await screen.findByText('Return confirmed. This borrowing is complete.')).toBeInTheDocument()
+    expect(borrowingApi.redeemBorrowReturnQr).toHaveBeenCalledWith('restored', 'request-1', 'return-code')
+    expect(screen.getByTestId('route')).not.toHaveTextContent('return-code')
   })
 
   it('registers, verifies email then phone, and returns to login', async () => {

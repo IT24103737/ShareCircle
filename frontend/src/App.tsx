@@ -37,6 +37,7 @@ export default function App() {
           <Route path="/profile/edit" element={<EditPublicProfilePage />} />
           <Route path="/borrowing" element={<BorrowingPage />} />
           <Route path="/borrowing/scan" element={<BorrowHandoverScanPage />} />
+          <Route path="/borrowing/return/scan" element={<BorrowHandoverScanPage kind="return" />} />
           <Route path="/donations" element={<DonationsPage />} />
           <Route path="/exchanges" element={<ExchangesPage />} />
           <Route path="/messages" element={<MessagesPage />} />

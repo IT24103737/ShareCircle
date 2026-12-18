@@ -719,6 +719,49 @@ public sealed class ItemCatalogApiTests : IClassFixture<DatabaseFixture>, IAsync
     }
 
     [Fact]
+    public async Task Borrowing_QrReturnRequiresBorrowerIssuedCodeAndOwnerAndRejectsReplay()
+    {
+        var (_, ownerClient) = await SignInAsync();
+        var (_, borrowerClient) = await SignInAsync();
+        var (_, strangerClient) = await SignInAsync();
+        using var owner = ownerClient;
+        using var borrower = borrowerClient;
+        using var stranger = strangerClient;
+        var listing = await CreateListingAsync(owner, Request(await CategoryAsync()));
+        var start = DateOnly.FromDateTime(DateTime.UtcNow).AddDays(3);
+        var request = await CreateBorrowAsync(borrower, listing.Id, start, start.AddDays(2));
+        var path = $"/api/borrowing/{request.Id}";
+
+        using var approval = await owner.PostAsync($"{path}/approve", null);
+        using var handover = await owner.PostAsync($"{path}/handover/confirm-owner", null);
+        var handoverQr = await owner.GetFromJsonAsync<BorrowHandoverQr>($"{path}/handover/qr");
+        Assert.NotNull(handoverQr);
+        using var receipt = await borrower.PostAsync($"{path}/handover/confirm-receipt", null);
+        Assert.Equal(HttpStatusCode.OK, receipt.StatusCode);
+        using var beforeReturn = await borrower.GetAsync($"{path}/return/qr");
+        Assert.Equal(HttpStatusCode.NotFound, beforeReturn.StatusCode);
+        using var startReturn = await borrower.PostAsync($"{path}/return/request", null);
+        Assert.Equal(HttpStatusCode.OK, startReturn.StatusCode);
+        using var wrongIssuer = await owner.GetAsync($"{path}/return/qr");
+        Assert.Equal(HttpStatusCode.NotFound, wrongIssuer.StatusCode);
+        var qr = await borrower.GetFromJsonAsync<BorrowHandoverQr>($"{path}/return/qr");
+        Assert.NotNull(qr);
+
+        using var wrongPurpose = await owner.PostAsJsonAsync($"{path}/return/qr/redeem",
+            new RedeemBorrowHandoverQr(handoverQr.Token));
+        Assert.Equal(HttpStatusCode.Conflict, wrongPurpose.StatusCode);
+
+        using var wrongRecipient = await stranger.PostAsJsonAsync($"{path}/return/qr/redeem", new RedeemBorrowHandoverQr(qr.Token));
+        Assert.Equal(HttpStatusCode.NotFound, wrongRecipient.StatusCode);
+        using var redeemed = await owner.PostAsJsonAsync($"{path}/return/qr/redeem", new RedeemBorrowHandoverQr(qr.Token));
+        Assert.Equal(HttpStatusCode.OK, redeemed.StatusCode);
+        Assert.Equal(BorrowRequestStatus.Completed,
+            (await redeemed.Content.ReadFromJsonAsync<BorrowRequestResponse>())!.Status);
+        using var replay = await owner.PostAsJsonAsync($"{path}/return/qr/redeem", new RedeemBorrowHandoverQr(qr.Token));
+        Assert.Equal(HttpStatusCode.Conflict, replay.StatusCode);
+    }
+
+    [Fact]
     public async Task Donations_OnlyOwnerCanApproveAndHandoverRequiresBothPeople()
     {
         var (_, ownerClient) = await SignInAsync();

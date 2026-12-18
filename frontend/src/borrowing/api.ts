@@ -59,3 +59,12 @@ export async function redeemBorrowHandoverQr(token: string, id: string, qrToken:
   return (await api.post<BorrowRequest>(`/${encodeURIComponent(id)}/handover/qr/redeem`,
     { token: qrToken }, { headers: bearer(token) })).data
 }
+
+export async function getBorrowReturnQr(token: string, id: string) {
+  return (await api.get<{ token: string; expiresAt: string }>(`/${encodeURIComponent(id)}/return/qr`, { headers: bearer(token) })).data
+}
+
+export async function redeemBorrowReturnQr(token: string, id: string, qrToken: string) {
+  return (await api.post<BorrowRequest>(`/${encodeURIComponent(id)}/return/qr/redeem`,
+    { token: qrToken }, { headers: bearer(token) })).data
+}
