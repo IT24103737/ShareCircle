@@ -64,11 +64,15 @@ internal sealed class ItemCatalogService(ApplicationDbContext context) : IItemCa
             listings = available
                 ? listings.Where(listing => listing.Status == ListingStatus.Available &&
                     !context.BorrowingTransactions.Any(transaction => transaction.ListingId == listing.Id &&
-                        (transaction.Status == BorrowingTransactionStatus.Active ||
+                        ((transaction.Status == BorrowingTransactionStatus.Reserved &&
+                          transaction.OwnerHandoverConfirmedAt != null) ||
+                         transaction.Status == BorrowingTransactionStatus.Active ||
                          transaction.Status == BorrowingTransactionStatus.ReturnPending)))
                 : listings.Where(listing => listing.Status == ListingStatus.Unavailable ||
                     context.BorrowingTransactions.Any(transaction => transaction.ListingId == listing.Id &&
-                        (transaction.Status == BorrowingTransactionStatus.Active ||
+                        ((transaction.Status == BorrowingTransactionStatus.Reserved &&
+                          transaction.OwnerHandoverConfirmedAt != null) ||
+                         transaction.Status == BorrowingTransactionStatus.Active ||
                          transaction.Status == BorrowingTransactionStatus.ReturnPending)));
         }
 
@@ -337,7 +341,9 @@ internal sealed class ItemCatalogService(ApplicationDbContext context) : IItemCa
         if (ids.Length == 0) return items;
         var onLoan = (await context.BorrowingTransactions.AsNoTracking()
             .Where(transaction => ids.Contains(transaction.ListingId) &&
-                (transaction.Status == BorrowingTransactionStatus.Active ||
+                ((transaction.Status == BorrowingTransactionStatus.Reserved &&
+                  transaction.OwnerHandoverConfirmedAt != null) ||
+                 transaction.Status == BorrowingTransactionStatus.Active ||
                  transaction.Status == BorrowingTransactionStatus.ReturnPending))
             .Select(transaction => transaction.ListingId).Distinct().ToListAsync(cancellationToken)).ToHashSet();
         return items.Select(item => item with { IsOnLoan = onLoan.Contains(item.Id) }).ToArray();

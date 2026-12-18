@@ -652,6 +652,8 @@ public sealed class ItemCatalogApiTests : IClassFixture<DatabaseFixture>, IAsync
         using var handover = await owner.PostAsync($"{path}/handover/confirm-owner", null);
         Assert.Equal(HttpStatusCode.OK, handover.StatusCode);
         Assert.True((await handover.Content.ReadFromJsonAsync<BorrowRequestResponse>())!.OwnerHandoverConfirmed);
+        Assert.True((await owner.GetFromJsonAsync<ListingPage>($"{ListingsPath}/mine"))!.Items
+            .Single(item => item.Id == listing.Id).IsOnLoan);
         using var duplicateHandover = await owner.PostAsync($"{path}/handover/confirm-owner", null);
         Assert.Equal(HttpStatusCode.Conflict, duplicateHandover.StatusCode);
         using var receipt = await borrower.PostAsync($"{path}/handover/confirm-receipt", null);
