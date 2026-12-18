@@ -88,8 +88,10 @@ public sealed class ItemCatalogApiTests : IClassFixture<DatabaseFixture>, IAsync
         const string path = "/api/community-requests";
         var (requesterId, requesterClient) = await SignInAsync();
         var (_, otherClient) = await SignInAsync();
+        var (_, outsiderClient) = await SignInAsync();
         using var requester = requesterClient;
         using var other = otherClient;
+        using var outsider = outsiderClient;
         var categoryId = await CategoryAsync();
         var input = new CommunityRequestInput { CategoryId = categoryId, Title = "  Sewing machine  ",
             Description = "  Needed for a community project  ", City = "  Colombo  " };
@@ -113,10 +115,32 @@ public sealed class ItemCatalogApiTests : IClassFixture<DatabaseFixture>, IAsync
         using var noMatch = await _guest.GetAsync($"{path}?search=unmatched-{Guid.NewGuid():N}");
         Assert.Equal(0, (await noMatch.Content.ReadFromJsonAsync<CommunityRequestPage>())!.TotalCount);
 
+        var offeredListing = await CreateListingAsync(other, Request(categoryId, "Project sewing kit"));
+        var offerInput = new CommunityOfferInput { ListingId = offeredListing.Id,
+            Message = "You may use my sewing kit for the project." };
+        using var anonymousOffer = await _guest.PostAsJsonAsync($"{path}/{created.Id}/offers", offerInput);
+        Assert.Equal(HttpStatusCode.Unauthorized, anonymousOffer.StatusCode);
+        using var ownerOffer = await requester.PostAsJsonAsync($"{path}/{created.Id}/offers", offerInput);
+        Assert.Equal(HttpStatusCode.BadRequest, ownerOffer.StatusCode);
+        using var wrongListing = await outsider.PostAsJsonAsync($"{path}/{created.Id}/offers", new CommunityOfferInput
+        {
+            ListingId = offeredListing.Id, Message = "I cannot offer another member's item."
+        });
+        Assert.Equal(HttpStatusCode.BadRequest, wrongListing.StatusCode);
+        using var offer = await other.PostAsJsonAsync($"{path}/{created.Id}/offers", offerInput);
+        Assert.Equal(HttpStatusCode.OK, offer.StatusCode);
+        var offerBody = await offer.Content.ReadFromJsonAsync<JsonElement>();
+        var threadId = offerBody.GetProperty("threadId").GetGuid();
+        var conversation = await requester.GetFromJsonAsync<DirectMessagePage>($"/api/messages/threads/{threadId}");
+        Assert.NotNull(conversation);
+        Assert.Contains(conversation.Items, message => message.Body.Contains("Sewing machine"));
+
         using var denied = await other.PostAsync($"{path}/{created.Id}/close", null);
         Assert.Equal(HttpStatusCode.NotFound, denied.StatusCode);
         using var close = await requester.PostAsync($"{path}/{created.Id}/close", null);
         Assert.Equal(HttpStatusCode.OK, close.StatusCode);
+        using var closedOffer = await other.PostAsJsonAsync($"{path}/{created.Id}/offers", offerInput);
+        Assert.Equal(HttpStatusCode.NotFound, closedOffer.StatusCode);
         var mine = await requester.GetFromJsonAsync<CommunityRequestPage>($"{path}/mine");
         Assert.True(Assert.Single(mine!.Items, item => item.Id == created.Id).IsClosed);
         using var closedBrowse = await _guest.GetAsync($"{path}?search=sewing");

@@ -4,6 +4,8 @@ The Community needs page (`/community-requests`) lets visitors browse needs for 
 
 The API is `/api/community-requests`: `GET /` is public; `GET /mine`, `POST /`, `POST /{id}/close`, and `POST /{id}/reopen` require a member session. Results are paginated. The public response contains a display name and city, but no email, phone, or address. Closed requests and requests from inactive members are hidden from public browsing. Ownership is checked by the API for every state change.
 
+Verified members can respond to an open need with one of their available public listings and a short message. `POST /api/community-requests/{id}/offers` validates that the member owns the listing, then opens a private conversation with the requester and sends the offer there. The existing message notification alerts the requester. An offer cannot be sent to your own need or to a closed need. No contact details are shared by this action.
+
 The `AddCommunityItemRequests` migration adds a separate table linked to the existing users and item categories. Existing listings and transactions are unaffected.
 
 ## Try it locally
@@ -12,5 +14,6 @@ The `AddCommunityItemRequests` migration adds a separate table linked to the exi
 2. Open the frontend and select **Community needs** in the navigation.
 3. Browse as a visitor, then log in and post a request using a category, item name, description, and city. Avoid contact details in the text.
 4. Search for that item. Use **Close request** to remove it from public results, then **Reopen request** to show it again.
+5. Sign in as a different member who has an available listing. Select **Offer an item** on the need, choose the listing, write a message, and send it. The requester should receive a message notification and can continue the conversation privately.
 
-This first batch covers posting and discovery. Responses to a need and moderation controls are future work.
+Moderation controls for community requests remain future work.

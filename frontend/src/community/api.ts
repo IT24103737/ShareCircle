@@ -47,3 +47,8 @@ export async function setCommunityRequestClosed(token: string, id: string, close
   return (await api.post<CommunityRequest>(`/${encodeURIComponent(id)}/${closed ? 'close' : 'reopen'}`,
     undefined, { headers: bearer(token) })).data
 }
+
+export async function offerCommunityItem(token: string, requestId: string, listingId: string, message: string) {
+  return (await api.post<{ threadId: string }>(`/${encodeURIComponent(requestId)}/offers`,
+    { listingId, message }, { headers: bearer(token) })).data
+}

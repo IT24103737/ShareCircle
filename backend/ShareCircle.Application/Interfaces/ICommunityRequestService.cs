@@ -8,4 +8,6 @@ public interface ICommunityRequestService
     Task<CommunityRequestPage> MineAsync(Guid requesterId, CommunityRequestQuery query, CancellationToken cancellationToken);
     Task<CommunityRequestWriteResult> CreateAsync(Guid requesterId, CommunityRequestInput input, CancellationToken cancellationToken);
     Task<CommunityRequestWriteResult> SetClosedAsync(Guid requesterId, Guid id, bool isClosed, CancellationToken cancellationToken);
+    Task<CommunityOfferResult> OfferAsync(Guid memberId, Guid requestId, CommunityOfferInput input,
+        CancellationToken cancellationToken);
 }

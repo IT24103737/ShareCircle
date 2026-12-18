@@ -1,24 +1,27 @@
 import { ArrowRight, MapPin, Plus } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import type { FormEvent } from 'react'
-import { Link, useSearchParams } from 'react-router-dom'
+import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import { readAuthError } from '../auth/api'
 import { useAuth } from '../auth/session'
 import { FormMessages } from '../components/AuthLayout'
-import { getCategories } from '../items/api'
-import type { Category } from '../items/api'
+import { getCategories, getMyListings } from '../items/api'
+import type { Category, Listing } from '../items/api'
 import { ItemShell, PageNav } from '../items/ItemPages'
-import { createCommunityRequest, getCommunityRequests, getMyCommunityRequests, setCommunityRequestClosed } from './api'
+import { createCommunityRequest, getCommunityRequests, getMyCommunityRequests, offerCommunityItem, setCommunityRequestClosed } from './api'
 import type { CommunityRequest, CommunityRequestPage } from './api'
 import './community.css'
 
 export function CommunityRequestsPage() {
-  const { accessToken, status } = useAuth()
+  const { accessToken, profile, status } = useAuth()
+  const navigate = useNavigate()
   const [searchParams, setSearchParams] = useSearchParams()
   const queryKey = searchParams.toString()
   const [categories, setCategories] = useState<Category[]>([])
   const [publicRequests, setPublicRequests] = useState<CommunityRequestPage | null>(null)
   const [mine, setMine] = useState<CommunityRequestPage | null>(null)
+  const [offerListings, setOfferListings] = useState<Listing[]>([])
+  const [offerFor, setOfferFor] = useState<string | null>(null)
   const [error, setError] = useState('')
   const [notice, setNotice] = useState('')
   const [busy, setBusy] = useState(false)
@@ -43,6 +46,15 @@ export function CommunityRequestsPage() {
     if (accessToken) void getMyCommunityRequests(accessToken).then(
       result => { if (active) setMine(result) },
       () => { if (active) setError('Your requests could not be loaded.') },
+    )
+    return () => { active = false }
+  }, [accessToken])
+
+  useEffect(() => {
+    let active = true
+    if (accessToken) void getMyListings(accessToken, 1, 100).then(
+      result => { if (active) setOfferListings(result.items.filter(item => item.status === 'Available' && !item.isModerated)) },
+      () => { if (active) setError('Your listings could not be loaded for offers.') },
     )
     return () => { active = false }
   }, [accessToken])
@@ -93,6 +105,20 @@ export function CommunityRequestsPage() {
     finally { setBusy(false) }
   }
 
+  async function offer(event: FormEvent<HTMLFormElement>, requestId: string) {
+    event.preventDefault()
+    if (!accessToken) return
+    const data = new FormData(event.currentTarget)
+    setBusy(true)
+    setError('')
+    try {
+      const result = await offerCommunityItem(accessToken, requestId,
+        String(data.get('listingId')), String(data.get('message')).trim())
+      navigate(`/messages/${result.threadId}`)
+    } catch (cause) { setError(readAuthError(cause, 'Could not send your offer.').messages.join(' ')) }
+    finally { setBusy(false) }
+  }
+
   function pageHref(nextPage: number) {
     const next = new URLSearchParams(queryKey)
     next.set('page', String(nextPage))
@@ -114,6 +140,14 @@ export function CommunityRequestsPage() {
       {publicRequests && (publicRequests.items.length ? <div className="community-grid">{publicRequests.items.map(item => <article className="community-card" key={item.id}>
         <span className="listing-pill">{item.categoryName}</span><h3>{item.title}</h3><p>{item.description}</p>
         <div className="community-card-foot"><span><MapPin size={15} aria-hidden="true" /> {item.city}</span><Link className="text-link" to={`/members/${item.requesterId}`}>{item.requesterName}</Link></div>
+        {status === 'authenticated' && profile?.userId !== item.requesterId && <div className="community-offer">
+          {offerFor === item.id ? <form onSubmit={event => { void offer(event, item.id) }}>
+            <div className="field"><label htmlFor={`offer-listing-${item.id}`}>Your item</label><select id={`offer-listing-${item.id}`} name="listingId" required defaultValue=""><option value="" disabled>Choose a listing</option>{offerListings.map(listing => <option key={listing.id} value={listing.id}>{listing.title}</option>)}</select></div>
+            <div className="field"><label htmlFor={`offer-message-${item.id}`}>Message to requester</label><textarea id={`offer-message-${item.id}`} name="message" required minLength={10} maxLength={700} rows={3} placeholder="How could your item help?" /></div>
+            <button className="button button-primary" type="submit" disabled={busy || offerListings.length === 0}>Send offer</button>
+            {offerListings.length === 0 && <Link className="text-link" to="/listings/new">List an item first</Link>}
+          </form> : <button className="text-link" type="button" onClick={() => setOfferFor(item.id)}>Offer an item</button>}
+        </div>}
       </article>)}</div> : <p className="listing-empty">No open requests match these filters.</p>)}
       {publicRequests && <PageNav current={publicRequests.page} total={publicRequests.totalCount} pageSize={publicRequests.pageSize} href={pageHref} />}
     </section>

@@ -14,5 +14,7 @@
 .community-create .button { justify-self: start; }
 .community-notice { color: var(--mint); }
 .community-signin { margin-top: 28px; }
+.community-offer { margin-top: 18px; }
+.community-offer form { display: grid; gap: 12px; }
 @media (max-width: 900px) { .community-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } .community-filters { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 @media (max-width: 620px) { .community-grid, .community-filters { grid-template-columns: 1fr; } }

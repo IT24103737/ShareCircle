@@ -30,3 +30,10 @@ public sealed record CommunityRequestPage(IReadOnlyList<CommunityRequestResponse
 public enum CommunityRequestWriteStatus { Saved, Invalid, NotFound, Conflict }
 public sealed record CommunityRequestWriteResult(CommunityRequestWriteStatus Status,
     CommunityRequestResponse? Request = null);
+public sealed class CommunityOfferInput
+{
+    public Guid ListingId { get; set; }
+    [Required, StringLength(700, MinimumLength = 10)]
+    public string Message { get; set; } = string.Empty;
+}
+public sealed record CommunityOfferResult(CommunityRequestWriteStatus Status, Guid? ThreadId = null);

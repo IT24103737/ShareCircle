@@ -2,12 +2,47 @@ using Microsoft.EntityFrameworkCore;
 using ShareCircle.Application.DTOs.Community;
 using ShareCircle.Application.Interfaces;
 using ShareCircle.Domain.Entities;
+using ShareCircle.Domain.Enums;
+using ShareCircle.Application.DTOs.Messages;
 using ShareCircle.Infrastructure.Persistence;
 
 namespace ShareCircle.Infrastructure.Services;
 
-internal sealed class CommunityRequestService(ApplicationDbContext context) : ICommunityRequestService
+internal sealed class CommunityRequestService(ApplicationDbContext context, IMessageService messages) : ICommunityRequestService
 {
+    public async Task<CommunityOfferResult> OfferAsync(Guid memberId, Guid requestId,
+        CommunityOfferInput input, CancellationToken cancellationToken)
+    {
+        var note = input.Message?.Trim() ?? string.Empty;
+        if (input.ListingId == Guid.Empty || note.Length is < 10 or > 700)
+            return new CommunityOfferResult(CommunityRequestWriteStatus.Invalid);
+        await using var transaction = await context.Database.BeginTransactionAsync(cancellationToken);
+        var request = await context.CommunityItemRequests
+            .FromSql($"SELECT \"CommunityItemRequests\".*, \"CommunityItemRequests\".xmin FROM \"CommunityItemRequests\" WHERE \"Id\" = {requestId} FOR UPDATE")
+            .ToListAsync(cancellationToken);
+        var itemRequest = request.SingleOrDefault();
+        if (itemRequest is null) return new CommunityOfferResult(CommunityRequestWriteStatus.NotFound);
+        if (itemRequest.IsClosed || !await context.ItemCategories.AnyAsync(item =>
+            item.Id == itemRequest.CategoryId && item.IsActive, cancellationToken) ||
+            !await context.Users.AnyAsync(user => user.Id == itemRequest.RequesterId && user.IsActive &&
+                user.EmailConfirmed && user.PhoneNumberConfirmed, cancellationToken))
+            return new CommunityOfferResult(CommunityRequestWriteStatus.NotFound);
+        if (itemRequest.RequesterId == memberId) return new CommunityOfferResult(CommunityRequestWriteStatus.Invalid);
+        if (!await context.ItemListings.AnyAsync(item => item.Id == input.ListingId &&
+            item.OwnerId == memberId && !item.IsModerated && item.Status == ListingStatus.Available &&
+            item.Category.IsActive, cancellationToken))
+            return new CommunityOfferResult(CommunityRequestWriteStatus.Invalid);
+
+        var thread = await messages.StartThreadAsync(itemRequest.RequesterId, input.ListingId, cancellationToken);
+        if (thread.Thread is null) return new CommunityOfferResult(CommunityRequestWriteStatus.Conflict);
+        var sent = await messages.SendAsync(memberId, thread.Thread.Id,
+            $"About your community request '{itemRequest.Title}': {note}", cancellationToken);
+        if (sent.Status != MessageWriteStatus.Saved)
+            return new CommunityOfferResult(CommunityRequestWriteStatus.Conflict);
+        await transaction.CommitAsync(cancellationToken);
+        return new CommunityOfferResult(CommunityRequestWriteStatus.Saved, thread.Thread.Id);
+    }
+
     public Task<CommunityRequestPage> BrowseAsync(CommunityRequestQuery query, CancellationToken cancellationToken)
     {
         var items = context.CommunityItemRequests.AsNoTracking().Where(item => !item.IsClosed &&

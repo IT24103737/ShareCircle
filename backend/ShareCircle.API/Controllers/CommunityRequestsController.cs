@@ -38,6 +38,14 @@ public sealed class CommunityRequestsController(ICommunityRequestService request
     public Task<ActionResult<CommunityRequestResponse>> Reopen(Guid id, CancellationToken cancellationToken) =>
         SetClosed(id, false, cancellationToken);
 
+    [HttpPost("{id:guid}/offers")]
+    public async Task<ActionResult<object>> Offer(Guid id, [FromBody] CommunityOfferInput input,
+        CancellationToken cancellationToken)
+    {
+        var result = await requests.OfferAsync(UserId, id, input, cancellationToken);
+        return result.ThreadId is Guid threadId ? Ok(new { ThreadId = threadId }) : Failure(result.Status);
+    }
+
     private async Task<ActionResult<CommunityRequestResponse>> SetClosed(Guid id, bool closed,
         CancellationToken cancellationToken)
     {

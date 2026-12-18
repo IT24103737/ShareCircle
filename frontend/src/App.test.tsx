@@ -100,7 +100,7 @@ vi.mock('./messages/api', () => ({
 
 vi.mock('./community/api', () => ({
   getCommunityRequests: vi.fn(), getMyCommunityRequests: vi.fn(),
-  createCommunityRequest: vi.fn(), setCommunityRequestClosed: vi.fn(),
+  createCommunityRequest: vi.fn(), setCommunityRequestClosed: vi.fn(), offerCommunityItem: vi.fn(),
 }))
 
 const email = 'member@example.test'
@@ -215,6 +215,25 @@ describe('ShareCircle browser authentication', () => {
     open('/community-requests')
     expect(await screen.findByText('No open requests match these filters.')).toBeInTheDocument()
     expect(screen.getByRole('link', { name: 'Log in to post an item request' })).toHaveAttribute('href', '/login')
+  })
+
+  it('lets a member offer their listing through a private conversation', async () => {
+    vi.mocked(api.refreshBrowserSession).mockResolvedValue({ accessToken: 'restored', accessTokenExpiresAt: expiresLater() })
+    vi.mocked(communityApi.getCommunityRequests).mockResolvedValue({
+      items: [{ id: 'need-1', requesterId: 'neighbor', requesterName: 'Neighbor',
+        categoryId: category.id, categoryName: category.name, title: 'Sewing machine',
+        description: 'Needed for a community project.', city: 'Colombo', isClosed: false,
+        createdAt: expiresLater(), updatedAt: expiresLater() }], page: 1, pageSize: 20, totalCount: 1,
+    })
+    vi.mocked(communityApi.offerCommunityItem).mockResolvedValue({ threadId: 'thread-1' })
+    const user = open('/community-requests')
+    await user.click(await screen.findByRole('button', { name: 'Offer an item' }))
+    await user.selectOptions(screen.getByLabelText('Your item'), 'item-1')
+    await user.type(screen.getByLabelText('Message to requester'), 'You can use my item.')
+    await user.click(screen.getByRole('button', { name: 'Send offer' }))
+    await waitFor(() => expect(communityApi.offerCommunityItem).toHaveBeenCalledWith(
+      'restored', 'need-1', 'item-1', 'You can use my item.'))
+    await waitFor(() => expect(screen.getByTestId('route')).toHaveTextContent('/messages/thread-1'))
   })
 
   it('keeps the home page public', () => {
