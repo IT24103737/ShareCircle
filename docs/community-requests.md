@@ -15,5 +15,7 @@ The `AddCommunityItemRequests` migration adds a separate table linked to the exi
 3. Browse as a visitor, then log in and post a request using a category, item name, description, and city. Avoid contact details in the text.
 4. Search for that item. Use **Close request** to remove it from public results, then **Reopen request** to show it again.
 5. Sign in as a different member who has an available listing. Select **Offer an item** on the need, choose the listing, write a message, and send it. The requester should receive a message notification and can continue the conversation privately.
+6. If the offering member does not yet have a listing, select **Item not listed yet? List it first**. After creating the listing, the board returns to the need with the new item selected for the offer.
+7. After both members agree in Messages, the requester opens the offered listing and sends the normal borrowing, donation, or exchange request. The owner approves it, and both complete the existing handover steps. A message alone does not reserve or transfer an item.
 
 Moderation controls for community requests remain future work.

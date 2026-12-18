@@ -376,6 +376,9 @@ export function MyListingsPage() {
 
 export function ListingEditorPage({ mode }: { mode: 'create' | 'edit' }) {
   const { id } = useParams()
+  const [searchParams] = useSearchParams()
+  const offerRequestId = mode === 'create' ? searchParams.get('offerRequestId') : null
+  const needTitle = searchParams.get('needTitle') ?? ''
   const { accessToken, profile } = useAuth()
   const navigate = useNavigate()
   const [categories, setCategories] = useState<Category[]>([])
@@ -418,7 +421,10 @@ export function ListingEditorPage({ mode }: { mode: 'create' | 'edit' }) {
     setError('')
     try {
       const saved = mode === 'edit' && id ? await updateListing(accessToken, id, input) : await createListing(accessToken, input)
-      navigate(`/listings/${saved.id}`)
+      if (offerRequestId) {
+        const next = new URLSearchParams({ offerRequestId, listingId: saved.id, search: needTitle })
+        navigate(`/community-requests?${next}`)
+      } else navigate(`/listings/${saved.id}`)
     } catch (cause) {
       setError(readAuthError(cause, 'The listing could not be saved.').messages.join(' '))
     } finally {
@@ -467,7 +473,7 @@ export function ListingEditorPage({ mode }: { mode: 'create' | 'edit' }) {
 
   return <ItemShell>
     <Link className="text-link" to="/listings/mine"><ArrowLeft size={16} aria-hidden="true" /> My listings</Link>
-    <div className="items-heading"><div><p className="eyebrow">Share with your community</p><h1>{mode === 'edit' ? 'Edit listing' : 'List an item'}</h1><p>Add clear details so neighbors know what you’re offering.</p></div></div>
+    <div className="items-heading"><div><p className="eyebrow">Share with your community</p><h1>{mode === 'edit' ? 'Edit listing' : 'List an item'}</h1><p>{offerRequestId ? 'List the item you can offer. We’ll take you back to the community request afterward.' : 'Add clear details so neighbors know what you’re offering.'}</p></div></div>
     {error && <FormMessages errors={[error]} />}
     {photoNotice && <FormMessages notice={photoNotice} />}
     {loading && <p role="status">Loading listing form…</p>}

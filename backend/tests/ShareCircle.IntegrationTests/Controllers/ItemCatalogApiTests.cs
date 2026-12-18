@@ -134,6 +134,14 @@ public sealed class ItemCatalogApiTests : IClassFixture<DatabaseFixture>, IAsync
         var conversation = await requester.GetFromJsonAsync<DirectMessagePage>($"/api/messages/threads/{threadId}");
         Assert.NotNull(conversation);
         Assert.Contains(conversation.Items, message => message.Body.Contains("Sewing machine"));
+        var borrowStart = DateOnly.FromDateTime(DateTime.UtcNow).AddDays(3);
+        var borrow = await CreateBorrowAsync(requester, offeredListing.Id, borrowStart, borrowStart.AddDays(2));
+        using var approvedBorrow = await other.PostAsync($"/api/borrowing/{borrow.Id}/approve", null);
+        using var handedOver = await other.PostAsync($"/api/borrowing/{borrow.Id}/handover/confirm-owner", null);
+        Assert.Equal(HttpStatusCode.OK, approvedBorrow.StatusCode);
+        Assert.Equal(HttpStatusCode.OK, handedOver.StatusCode);
+        using var onLoanOffer = await other.PostAsJsonAsync($"{path}/{created.Id}/offers", offerInput);
+        Assert.Equal(HttpStatusCode.Conflict, onLoanOffer.StatusCode);
 
         using var denied = await other.PostAsync($"{path}/{created.Id}/close", null);
         Assert.Equal(HttpStatusCode.NotFound, denied.StatusCode);

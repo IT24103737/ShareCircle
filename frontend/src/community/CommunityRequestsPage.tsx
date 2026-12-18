@@ -17,11 +17,13 @@ export function CommunityRequestsPage() {
   const navigate = useNavigate()
   const [searchParams, setSearchParams] = useSearchParams()
   const queryKey = searchParams.toString()
+  const returningRequestId = searchParams.get('offerRequestId')
+  const returningListingId = searchParams.get('listingId')
   const [categories, setCategories] = useState<Category[]>([])
   const [publicRequests, setPublicRequests] = useState<CommunityRequestPage | null>(null)
   const [mine, setMine] = useState<CommunityRequestPage | null>(null)
   const [offerListings, setOfferListings] = useState<Listing[]>([])
-  const [offerFor, setOfferFor] = useState<string | null>(null)
+  const [offerFor, setOfferFor] = useState<string | null>(returningRequestId)
   const [error, setError] = useState('')
   const [notice, setNotice] = useState('')
   const [busy, setBusy] = useState(false)
@@ -53,7 +55,7 @@ export function CommunityRequestsPage() {
   useEffect(() => {
     let active = true
     if (accessToken) void getMyListings(accessToken, 1, 100).then(
-      result => { if (active) setOfferListings(result.items.filter(item => item.status === 'Available' && !item.isModerated)) },
+      result => { if (active) setOfferListings(result.items.filter(item => item.status === 'Available' && !item.isModerated && !item.isOnLoan)) },
       () => { if (active) setError('Your listings could not be loaded for offers.') },
     )
     return () => { active = false }
@@ -142,10 +144,11 @@ export function CommunityRequestsPage() {
         <div className="community-card-foot"><span><MapPin size={15} aria-hidden="true" /> {item.city}</span><Link className="text-link" to={`/members/${item.requesterId}`}>{item.requesterName}</Link></div>
         {status === 'authenticated' && profile?.userId !== item.requesterId && <div className="community-offer">
           {offerFor === item.id ? <form onSubmit={event => { void offer(event, item.id) }}>
-            <div className="field"><label htmlFor={`offer-listing-${item.id}`}>Your item</label><select id={`offer-listing-${item.id}`} name="listingId" required defaultValue=""><option value="" disabled>Choose a listing</option>{offerListings.map(listing => <option key={listing.id} value={listing.id}>{listing.title}</option>)}</select></div>
+            <p className="community-offer-help">Offer an item you have listed. The requester gets a private message and can use the listing’s normal request steps after you agree.</p>
+            <div className="field"><label htmlFor={`offer-listing-${item.id}`}>Your listed item</label><select id={`offer-listing-${item.id}`} name="listingId" required key={offerListings.length} defaultValue={returningRequestId === item.id ? returningListingId ?? '' : ''}><option value="" disabled>Choose a listing</option>{offerListings.map(listing => <option key={listing.id} value={listing.id}>{listing.title}</option>)}</select></div>
             <div className="field"><label htmlFor={`offer-message-${item.id}`}>Message to requester</label><textarea id={`offer-message-${item.id}`} name="message" required minLength={10} maxLength={700} rows={3} placeholder="How could your item help?" /></div>
             <button className="button button-primary" type="submit" disabled={busy || offerListings.length === 0}>Send offer</button>
-            {offerListings.length === 0 && <Link className="text-link" to="/listings/new">List an item first</Link>}
+            <Link className="text-link" to={`/listings/new?offerRequestId=${item.id}&needTitle=${encodeURIComponent(item.title)}`}>Item not listed yet? List it first <ArrowRight size={15} aria-hidden="true" /></Link>
           </form> : <button className="text-link" type="button" onClick={() => setOfferFor(item.id)}>Offer an item</button>}
         </div>}
       </article>)}</div> : <p className="listing-empty">No open requests match these filters.</p>)}

@@ -32,6 +32,11 @@ internal sealed class CommunityRequestService(ApplicationDbContext context, IMes
             item.OwnerId == memberId && !item.IsModerated && item.Status == ListingStatus.Available &&
             item.Category.IsActive, cancellationToken))
             return new CommunityOfferResult(CommunityRequestWriteStatus.Invalid);
+        if (await context.BorrowingTransactions.AnyAsync(item => item.ListingId == input.ListingId &&
+            ((item.Status == BorrowingTransactionStatus.Reserved && item.OwnerHandoverConfirmedAt != null) ||
+             item.Status == BorrowingTransactionStatus.Active ||
+             item.Status == BorrowingTransactionStatus.ReturnPending), cancellationToken))
+            return new CommunityOfferResult(CommunityRequestWriteStatus.Conflict);
 
         var thread = await messages.StartThreadAsync(itemRequest.RequesterId, input.ListingId, cancellationToken);
         if (thread.Thread is null) return new CommunityOfferResult(CommunityRequestWriteStatus.Conflict);

@@ -69,6 +69,7 @@ export function MessagesPage() {
       {conversation && <section className="message-conversation" aria-label="Conversation">
         <h2>{conversation.thread.listingTitle}</h2>
         <p>With <Link className="text-link" to={`/members/${conversation.thread.otherMemberId}`}>{conversation.thread.otherMemberName}</Link></p>
+        <div className="message-next-step"><p>Agreed to share this item? Open its listing and use the normal borrowing, donation, or exchange request. The owner then approves it and both members complete the handover steps.</p><Link className="button button-outline" to={`/listings/${conversation.thread.listingId}`}>Open item listing <ArrowRight size={16} aria-hidden="true" /></Link></div>
         <div className="message-stream">{conversation.items.length ? [...conversation.items].reverse().map(message =>
           <div className={`message-bubble ${message.senderId === profile?.userId ? 'mine' : ''}`} key={message.id}>
             <p>{message.body}</p><time dateTime={message.createdAt}>{new Date(message.createdAt).toLocaleString()}</time>

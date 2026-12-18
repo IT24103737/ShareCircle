@@ -228,12 +228,35 @@ describe('ShareCircle browser authentication', () => {
     vi.mocked(communityApi.offerCommunityItem).mockResolvedValue({ threadId: 'thread-1' })
     const user = open('/community-requests')
     await user.click(await screen.findByRole('button', { name: 'Offer an item' }))
-    await user.selectOptions(screen.getByLabelText('Your item'), 'item-1')
+    await user.selectOptions(screen.getByLabelText('Your listed item'), 'item-1')
     await user.type(screen.getByLabelText('Message to requester'), 'You can use my item.')
     await user.click(screen.getByRole('button', { name: 'Send offer' }))
     await waitFor(() => expect(communityApi.offerCommunityItem).toHaveBeenCalledWith(
       'restored', 'need-1', 'item-1', 'You can use my item.'))
     await waitFor(() => expect(screen.getByTestId('route')).toHaveTextContent('/messages/thread-1'))
+  })
+
+  it('returns to a community need after listing an item to offer', async () => {
+    vi.mocked(api.refreshBrowserSession).mockResolvedValue({ accessToken: 'restored', accessTokenExpiresAt: expiresLater() })
+    vi.mocked(communityApi.getCommunityRequests).mockResolvedValue({
+      items: [{ id: 'need-1', requesterId: 'neighbor', requesterName: 'Neighbor',
+        categoryId: category.id, categoryName: category.name, title: 'Sewing machine',
+        description: 'Needed for a community project.', city: 'Colombo', isClosed: false,
+        createdAt: expiresLater(), updatedAt: expiresLater() }], page: 1, pageSize: 20, totalCount: 1,
+    })
+    const user = open('/community-requests')
+    await user.click(await screen.findByRole('button', { name: 'Offer an item' }))
+    await user.click(screen.getByRole('link', { name: /Item not listed yet/ }))
+    expect(await screen.findByRole('heading', { name: 'List an item' })).toBeInTheDocument()
+    await user.type(screen.getByLabelText('Title'), 'Sewing machine')
+    await user.type(screen.getByLabelText('Description'), 'A machine available for community use.')
+    await user.selectOptions(screen.getByLabelText('Category'), category.id)
+    await user.type(screen.getByLabelText('City'), 'Colombo')
+    await user.click(screen.getByRole('button', { name: /Create listing/ }))
+    await waitFor(() => expect(screen.getByTestId('route')).toHaveTextContent('/community-requests?'))
+    expect(screen.getByTestId('route')).toHaveTextContent('offerRequestId=need-1')
+    expect(screen.getByTestId('route')).toHaveTextContent('listingId=item-1')
+    expect(await screen.findByRole('combobox', { name: 'Your listed item' })).toHaveValue('item-1')
   })
 
   it('keeps the home page public', () => {
@@ -727,6 +750,7 @@ describe('item discovery and listing management', () => {
       .mockResolvedValueOnce({ thread: messageThread, items: [{ id: 'message-1', senderId: 'member',
         body: 'Is it available?', createdAt: expiresLater() }], page: 1, pageSize: 50, totalCount: 1 })
     const user = open('/messages/thread-1')
+    expect(await screen.findByRole('link', { name: 'Open item listing' })).toHaveAttribute('href', '/listings/item-1')
     await user.type(await screen.findByLabelText('Your message'), 'Is it available?')
     await user.click(screen.getByRole('button', { name: 'Send message' }))
     expect(messagesApi.sendDirectMessage).toHaveBeenCalledWith('restored', 'thread-1', 'Is it available?')
