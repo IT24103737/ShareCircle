@@ -64,6 +64,8 @@ vi.mock('./borrowing/api', () => ({
   createBorrowRequest: vi.fn(),
   getBorrowRequests: vi.fn(),
   changeBorrowRequest: vi.fn(),
+  getBorrowHandoverQr: vi.fn(),
+  redeemBorrowHandoverQr: vi.fn(),
 }))
 
 vi.mock('./donations/api', () => ({
@@ -247,6 +249,16 @@ describe('ShareCircle browser authentication', () => {
     expect(screen.getByRole('link', { name: '1 Completed donations' })).toHaveAttribute('href', '/donations')
     expect(screen.getByRole('link', { name: '1 Completed exchanges' })).toHaveAttribute('href', '/exchanges')
     expect(dashboardApi.getMemberDashboard).toHaveBeenCalledWith('restored')
+  })
+
+  it('redeems a borrowing handover scan and removes the token from the URL', async () => {
+    vi.mocked(api.refreshBrowserSession).mockResolvedValue({ accessToken: 'restored', accessTokenExpiresAt: expiresLater() })
+    vi.mocked(borrowingApi.redeemBorrowHandoverQr).mockResolvedValue({ ...borrowRequest, transactionStatus: 'Active' })
+    window.history.replaceState(null, '', '/borrowing/scan#id=request-1&token=handover-code')
+    open('/borrowing/scan#id=request-1&token=handover-code')
+    expect(await screen.findByText('Receipt confirmed. Your borrowing request is now active.')).toBeInTheDocument()
+    expect(borrowingApi.redeemBorrowHandoverQr).toHaveBeenCalledWith('restored', 'request-1', 'handover-code')
+    expect(window.location.hash).toBe('')
   })
 
   it('registers, verifies email then phone, and returns to login', async () => {

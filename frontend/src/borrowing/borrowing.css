@@ -9,3 +9,6 @@
 .borrowing-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 10px; margin-top: 20px; }
 .borrowing-actions .button { min-height: 39px; padding: 7px 13px; }
 @media (max-width: 700px) { .borrowing-grid { grid-template-columns: minmax(0, 1fr); } }
+.handover-qr { margin-top: 16px; padding: 16px; border: 1px solid var(--line); border-radius: 12px; }
+.handover-qr img { display: block; max-width: 100%; width: 220px; height: 220px; }
+.handover-qr p { color: var(--muted); line-height: 1.5; }

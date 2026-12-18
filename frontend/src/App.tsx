@@ -7,7 +7,7 @@ import { VerificationRoute } from './auth/VerificationPage'
 import { AccountLayout, AdminRoute, DashboardPage, GuestRoute, HomePage, NotFoundPage, ProtectedRoute } from './components/SitePages'
 import { DiscoveryPage, ListingDetailPage, ListingEditorPage, MyListingsPage, WishlistPage } from './items/ItemPages'
 import { EditPublicProfilePage, PublicProfilePage } from './profiles/ProfilePages'
-import { BorrowingPage } from './borrowing/BorrowingPage'
+import { BorrowHandoverScanPage, BorrowingPage } from './borrowing/BorrowingPage'
 import { DonationsPage } from './donations/DonationsPage'
 import { ExchangesPage } from './exchanges/ExchangesPage'
 import { NotificationProvider } from './notifications/NotificationProvider'
@@ -36,6 +36,7 @@ export default function App() {
           <Route path="/wishlist" element={<WishlistPage />} />
           <Route path="/profile/edit" element={<EditPublicProfilePage />} />
           <Route path="/borrowing" element={<BorrowingPage />} />
+          <Route path="/borrowing/scan" element={<BorrowHandoverScanPage />} />
           <Route path="/donations" element={<DonationsPage />} />
           <Route path="/exchanges" element={<ExchangesPage />} />
           <Route path="/messages" element={<MessagesPage />} />

@@ -43,6 +43,7 @@ public static class DependencyInjection
         services.AddScoped<IItemCatalogService, ItemCatalogService>();
         services.AddScoped<IPublicProfileService, PublicProfileService>();
         services.AddScoped<IBorrowRequestService, BorrowRequestService>();
+        services.AddScoped<IBorrowHandoverQrService, BorrowHandoverQrService>();
         services.AddScoped<IDonationRequestService, DonationRequestService>();
         services.AddScoped<IExchangeRequestService, ExchangeRequestService>();
         services.AddScoped<IMemberNotificationService, MemberNotificationService>();

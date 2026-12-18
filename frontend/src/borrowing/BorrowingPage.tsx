@@ -1,12 +1,13 @@
 import { ArrowRight, CalendarDays } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
+import QRCode from 'qrcode'
 import { readAuthError } from '../auth/api'
 import { useAuth } from '../auth/session'
 import { FormMessages } from '../components/AuthLayout'
 import { ItemShell, PageNav } from '../items/ItemPages'
 import { useNotifications } from '../notifications/session'
-import { changeBorrowRequest, getBorrowRequests } from './api'
+import { changeBorrowRequest, getBorrowHandoverQr, getBorrowRequests, redeemBorrowHandoverQr } from './api'
 import type { BorrowAction, BorrowRequest, BorrowRequestPage } from './api'
 import './borrowing.css'
 
@@ -86,12 +87,54 @@ export function BorrowingPage() {
   </ItemShell>
 }
 
+export function BorrowHandoverScanPage() {
+  const { accessToken } = useAuth()
+  const [scan] = useState(() => {
+    const values = new URLSearchParams(window.location.hash.slice(1))
+    return { id: values.get('id'), token: values.get('token') }
+  })
+  const [message, setMessage] = useState(scan.id && scan.token
+    ? 'Checking handover code…' : 'This handover link is missing or has already been opened.')
+  useEffect(() => {
+    if (!accessToken) return
+    window.history.replaceState(window.history.state, '', '/borrowing/scan')
+    if (!scan.id || !scan.token) return
+    void redeemBorrowHandoverQr(accessToken, scan.id, scan.token).then(
+      () => setMessage('Receipt confirmed. Your borrowing request is now active.'),
+      () => setMessage('This handover code is invalid, expired, or already used. Ask the owner for a new code.'),
+    )
+  }, [accessToken, scan])
+  return <ItemShell><div className="items-heading"><div><p className="eyebrow">Borrowing handover</p><h1>Confirm receipt</h1></div></div>
+    <p role="status">{message}</p><Link className="text-link" to="/borrowing">View borrowing requests <ArrowRight size={16} aria-hidden="true" /></Link>
+  </ItemShell>
+}
+
 function RequestCard({ request, direction, busy, act }: {
   request: BorrowRequest
   direction: 'outgoing' | 'incoming'
   busy: boolean
   act: (id: string, action: BorrowAction) => Promise<void>
 }) {
+  const { accessToken } = useAuth()
+  const [qrImage, setQrImage] = useState('')
+  const [qrLink, setQrLink] = useState('')
+  const [qrError, setQrError] = useState('')
+  const [copyNotice, setCopyNotice] = useState('')
+  const [qrExpires, setQrExpires] = useState('')
+
+  async function showQr() {
+    if (!accessToken) return
+    setQrError('')
+    try {
+      const code = await getBorrowHandoverQr(accessToken, request.id)
+      const link = new URL('/borrowing/scan', window.location.origin)
+      link.hash = new URLSearchParams({ id: request.id, token: code.token }).toString()
+      setQrImage(await QRCode.toDataURL(link.toString(), { width: 220, margin: 2 }))
+      setQrLink(link.toString())
+      setQrExpires(code.expiresAt)
+    } catch (cause) { setQrError(readAuthError(cause, 'Could not create a handover code.').messages.join(' ')) }
+  }
+
   return <article className="borrowing-card">
     <div className="borrowing-card-top"><CalendarDays size={21} aria-hidden="true" /><span className="listing-pill">{request.status}</span></div>
     <h3><Link to={`/listings/${request.listingId}`}>{request.listingTitle}</Link></h3>
@@ -113,11 +156,15 @@ function RequestCard({ request, direction, busy, act }: {
         <button className="button button-primary" type="button" disabled={busy} onClick={() => { void act(request.id, 'handover/confirm-owner') }}>Confirm handover</button>}
       {direction === 'outgoing' && request.status === 'Approved' && request.transactionStatus === 'Reserved' && request.ownerHandoverConfirmed &&
         <button className="button button-primary" type="button" disabled={busy} onClick={() => { void act(request.id, 'handover/confirm-receipt') }}>Confirm receipt</button>}
+      {direction === 'incoming' && request.status === 'Approved' && request.transactionStatus === 'Reserved' && request.ownerHandoverConfirmed &&
+        <button className="button button-outline" type="button" onClick={() => { void showQr() }}>Show handover QR</button>}
       {direction === 'outgoing' && request.transactionStatus === 'Active' &&
         <button className="button button-primary" type="button" disabled={busy} onClick={() => { void act(request.id, 'return/request') }}>Start return</button>}
       {direction === 'incoming' && request.transactionStatus === 'ReturnPending' &&
         <button className="button button-primary" type="button" disabled={busy} onClick={() => { void act(request.id, 'return/confirm') }}>Confirm return</button>}
       {(request.status === 'Pending' || (request.status === 'Approved' && request.transactionStatus === 'Reserved')) && <button className="text-link" type="button" disabled={busy} onClick={() => { void act(request.id, 'cancel') }}>Cancel request</button>}
     </div>
+    {qrError && <p role="alert">{qrError}</p>}
+    {qrImage && <div className="handover-qr"><img src={qrImage} alt="Borrowing handover QR code" /><p>Borrower: scan this code while signed in. Expires at {new Date(qrExpires).toLocaleTimeString()}.</p><button className="text-link" type="button" onClick={() => { void navigator.clipboard.writeText(qrLink).then(() => setCopyNotice('Link copied.'), () => setCopyNotice('Could not copy the link in this browser.')) }}>Copy scan link for local testing</button>{copyNotice && <p role="status">{copyNotice}</p>}</div>}
   </article>
 }

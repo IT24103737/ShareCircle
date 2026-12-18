@@ -50,3 +50,12 @@ export async function getBorrowRequests(token: string, direction: 'outgoing' | '
 export async function changeBorrowRequest(token: string, id: string, action: BorrowAction) {
   return (await api.post<BorrowRequest>(`/${encodeURIComponent(id)}/${action}`, undefined, { headers: bearer(token) })).data
 }
+
+export async function getBorrowHandoverQr(token: string, id: string) {
+  return (await api.get<{ token: string; expiresAt: string }>(`/${encodeURIComponent(id)}/handover/qr`, { headers: bearer(token) })).data
+}
+
+export async function redeemBorrowHandoverQr(token: string, id: string, qrToken: string) {
+  return (await api.post<BorrowRequest>(`/${encodeURIComponent(id)}/handover/qr/redeem`,
+    { token: qrToken }, { headers: bearer(token) })).data
+}

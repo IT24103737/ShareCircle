@@ -12,7 +12,7 @@ namespace ShareCircle.API.Controllers;
 [Authorize]
 [Route("api/borrowing")]
 [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
-public sealed class BorrowingController(IBorrowRequestService borrowing) : ControllerBase
+public sealed class BorrowingController(IBorrowRequestService borrowing, IBorrowHandoverQrService qr) : ControllerBase
 {
     [HttpPost]
     public async Task<ActionResult<BorrowRequestResponse>> Create([FromBody] CreateBorrowRequest request,
@@ -56,6 +56,18 @@ public sealed class BorrowingController(IBorrowRequestService borrowing) : Contr
     [HttpPost("{id:guid}/handover/confirm-receipt")]
     public Task<ActionResult<BorrowRequestResponse>> ConfirmBorrowerReceipt(Guid id, CancellationToken cancellationToken) =>
         Apply(() => borrowing.ConfirmBorrowerReceiptAsync(UserId, id, cancellationToken));
+
+    [HttpGet("{id:guid}/handover/qr")]
+    public async Task<ActionResult<BorrowHandoverQr>> HandoverQr(Guid id, CancellationToken cancellationToken)
+    {
+        var result = await qr.IssueAsync(UserId, id, cancellationToken);
+        return result is null ? NotFound() : Ok(result);
+    }
+
+    [HttpPost("{id:guid}/handover/qr/redeem")]
+    public Task<ActionResult<BorrowRequestResponse>> RedeemHandoverQr(Guid id,
+        [FromBody] RedeemBorrowHandoverQr request, CancellationToken cancellationToken) =>
+        Apply(() => qr.RedeemAsync(UserId, id, request.Token, cancellationToken));
 
     [HttpPost("{id:guid}/return/request")]
     public Task<ActionResult<BorrowRequestResponse>> RequestReturn(Guid id, CancellationToken cancellationToken) =>
