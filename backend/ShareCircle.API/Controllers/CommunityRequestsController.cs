@@ -46,6 +46,18 @@ public sealed class CommunityRequestsController(ICommunityRequestService request
         return result.ThreadId is Guid threadId ? Ok(new { ThreadId = threadId }) : Failure(result.Status);
     }
 
+    [HttpGet("offers/mine")]
+    [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
+    public async Task<ActionResult<IReadOnlyList<CommunityOfferResponse>>> MyOffers(CancellationToken cancellationToken) =>
+        Ok(await requests.MyOffersAsync(UserId, cancellationToken));
+
+    [HttpPost("offers/{id:guid}/withdraw")]
+    public async Task<IActionResult> WithdrawOffer(Guid id, CancellationToken cancellationToken)
+    {
+        var status = await requests.WithdrawOfferAsync(UserId, id, cancellationToken);
+        return status == CommunityRequestWriteStatus.Saved ? NoContent() : Failure(status);
+    }
+
     private async Task<ActionResult<CommunityRequestResponse>> SetClosed(Guid id, bool closed,
         CancellationToken cancellationToken)
     {
@@ -56,7 +68,7 @@ public sealed class CommunityRequestsController(ICommunityRequestService request
     private ActionResult Failure(CommunityRequestWriteStatus status) => status switch
     {
         CommunityRequestWriteStatus.Invalid => BadRequest(new { Message = "Choose an active category and provide a title, description, and city." }),
-        CommunityRequestWriteStatus.Conflict => Conflict(new { Message = "This request changed. Reload and try again." }),
+        CommunityRequestWriteStatus.Conflict => Conflict(new { Message = "This request or offer changed, or the item is already offered. Reload and try again." }),
         _ => NotFound()
     };
 

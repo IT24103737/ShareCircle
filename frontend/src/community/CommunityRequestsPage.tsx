@@ -8,8 +8,8 @@ import { FormMessages } from '../components/AuthLayout'
 import { getCategories, getMyListings } from '../items/api'
 import type { Category, Listing } from '../items/api'
 import { ItemShell, PageNav } from '../items/ItemPages'
-import { createCommunityRequest, getCommunityRequests, getMyCommunityRequests, offerCommunityItem, setCommunityRequestClosed } from './api'
-import type { CommunityRequest, CommunityRequestPage } from './api'
+import { createCommunityRequest, getCommunityRequests, getMyCommunityOffers, getMyCommunityRequests, offerCommunityItem, setCommunityRequestClosed, withdrawCommunityOffer } from './api'
+import type { CommunityOffer, CommunityRequest, CommunityRequestPage } from './api'
 import './community.css'
 
 export function CommunityRequestsPage() {
@@ -23,6 +23,7 @@ export function CommunityRequestsPage() {
   const [publicRequests, setPublicRequests] = useState<CommunityRequestPage | null>(null)
   const [mine, setMine] = useState<CommunityRequestPage | null>(null)
   const [offerListings, setOfferListings] = useState<Listing[]>([])
+  const [myOffers, setMyOffers] = useState<CommunityOffer[]>([])
   const [offerFor, setOfferFor] = useState<string | null>(returningRequestId)
   const [error, setError] = useState('')
   const [notice, setNotice] = useState('')
@@ -54,9 +55,13 @@ export function CommunityRequestsPage() {
 
   useEffect(() => {
     let active = true
-    if (accessToken) void getMyListings(accessToken, 1, 100).then(
-      result => { if (active) setOfferListings(result.items.filter(item => item.status === 'Available' && !item.isModerated && !item.isOnLoan)) },
-      () => { if (active) setError('Your listings could not be loaded for offers.') },
+    if (accessToken) void Promise.all([getMyListings(accessToken, 1, 100), getMyCommunityOffers(accessToken)]).then(
+      ([result, offers]) => { if (active) {
+        setMyOffers(offers)
+        const reserved = new Set(offers.map(offer => offer.listingId))
+        setOfferListings(result.items.filter(item => item.status === 'Available' && !item.isModerated && !item.isOnLoan && !reserved.has(item.id)))
+      } },
+      () => { if (active) setError('Your listings or offers could not be loaded.') },
     )
     return () => { active = false }
   }, [accessToken])
@@ -121,6 +126,20 @@ export function CommunityRequestsPage() {
     finally { setBusy(false) }
   }
 
+  async function withdraw(offer: CommunityOffer) {
+    if (!accessToken) return
+    setBusy(true)
+    setError('')
+    try {
+      await withdrawCommunityOffer(accessToken, offer.id)
+      setMyOffers(await getMyCommunityOffers(accessToken))
+      const listings = await getMyListings(accessToken, 1, 100)
+      setOfferListings(listings.items.filter(item => item.status === 'Available' && !item.isModerated && !item.isOnLoan))
+      setNotice('Offer withdrawn. The item can be offered again.')
+    } catch (cause) { setError(readAuthError(cause, 'Could not withdraw your offer.').messages.join(' ')) }
+    finally { setBusy(false) }
+  }
+
   function pageHref(nextPage: number) {
     const next = new URLSearchParams(queryKey)
     next.set('page', String(nextPage))
@@ -144,7 +163,7 @@ export function CommunityRequestsPage() {
         <div className="community-card-foot"><span><MapPin size={15} aria-hidden="true" /> {item.city}</span><Link className="text-link" to={`/members/${item.requesterId}`}>{item.requesterName}</Link></div>
         {status === 'authenticated' && profile?.userId !== item.requesterId && <div className="community-offer">
           {offerFor === item.id ? <form onSubmit={event => { void offer(event, item.id) }}>
-            <p className="community-offer-help">Offer an item you have listed. The requester gets a private message and can use the listing’s normal request steps after you agree.</p>
+            <p className="community-offer-help">Offer an item you have listed. This starts a private conversation. The requester must open the listing and send a borrowing request before handover and return controls become available.</p>
             <div className="field"><label htmlFor={`offer-listing-${item.id}`}>Your listed item</label><select id={`offer-listing-${item.id}`} name="listingId" required key={offerListings.length} defaultValue={returningRequestId === item.id ? returningListingId ?? '' : ''}><option value="" disabled>Choose a listing</option>{offerListings.map(listing => <option key={listing.id} value={listing.id}>{listing.title}</option>)}</select></div>
             <div className="field"><label htmlFor={`offer-message-${item.id}`}>Message to requester</label><textarea id={`offer-message-${item.id}`} name="message" required minLength={10} maxLength={700} rows={3} placeholder="How could your item help?" /></div>
             <button className="button button-primary" type="submit" disabled={busy || offerListings.length === 0}>Send offer</button>
@@ -154,6 +173,12 @@ export function CommunityRequestsPage() {
       </article>)}</div> : <p className="listing-empty">No open requests match these filters.</p>)}
       {publicRequests && <PageNav current={publicRequests.page} total={publicRequests.totalCount} pageSize={publicRequests.pageSize} href={pageHref} />}
     </section>
+    {status === 'authenticated' && <section className="community-section" aria-labelledby="my-offers"><h2 id="my-offers">Your open offers</h2>
+      {myOffers.length ? <div className="community-grid">{myOffers.map(offer => <article className="community-card" key={offer.id}>
+        <span className="listing-pill">Offered</span><h3>{offer.listingTitle}</h3><p>For “{offer.requestTitle}”</p>
+        <div className="community-offer-actions"><Link className="text-link" to={`/messages/${offer.threadId}`}>Open conversation</Link><button className="text-link" type="button" disabled={busy} onClick={() => { void withdraw(offer) }}>Withdraw offer</button></div>
+      </article>)}</div> : <p>No open offers.</p>}
+    </section>}
     {status === 'authenticated' ? <section className="community-section" aria-labelledby="my-needs"><h2 id="my-needs">Your requests</h2>
       {mine && (mine.items.length ? <div className="community-grid">{mine.items.map(item => <article className="community-card" key={item.id}>
         <span className="listing-pill">{item.isClosed ? 'Closed' : 'Open'}</span><h3>{item.title}</h3><p>{item.description}</p>

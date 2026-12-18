@@ -6,6 +6,8 @@ The API is `/api/community-requests`: `GET /` is public; `GET /mine`, `POST /`, 
 
 Verified members can respond to an open need with one of their available public listings and a short message. `POST /api/community-requests/{id}/offers` validates that the member owns the listing, then opens a private conversation with the requester and sends the offer there. The existing message notification alerts the requester. An offer cannot be sent to your own need or to a closed need. No contact details are shared by this action.
 
+Offers are now recorded separately from messages. One listing can have one open community offer at a time, so an offered item is removed from the offer picker for other needs. The offering member can withdraw it from **Your open offers**; this sends a message to the requester and releases the item. Closing a community need also releases its open offers. The migration imports earlier message-only offers for still-open needs when the original message and participants match.
+
 The `AddCommunityItemRequests` migration adds a separate table linked to the existing users and item categories. Existing listings and transactions are unaffected.
 
 ## Try it locally
@@ -17,5 +19,6 @@ The `AddCommunityItemRequests` migration adds a separate table linked to the exi
 5. Sign in as a different member who has an available listing. Select **Offer an item** on the need, choose the listing, write a message, and send it. The requester should receive a message notification and can continue the conversation privately.
 6. If the offering member does not yet have a listing, select **Item not listed yet? List it first**. After creating the listing, the board returns to the need with the new item selected for the offer.
 7. After both members agree in Messages, the requester opens the offered listing and sends the normal borrowing, donation, or exchange request. The owner approves it, and both complete the existing handover steps. A message alone does not reserve or transfer an item.
+8. Check that an item in **Your open offers** is absent from another need's item picker. Use **Withdraw offer** to release it if the offer is no longer valid.
 
 Moderation controls for community requests remain future work.

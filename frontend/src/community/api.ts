@@ -28,6 +28,16 @@ export interface CommunityRequestInput {
   city: string
 }
 
+export interface CommunityOffer {
+  id: string
+  requestId: string
+  requestTitle: string
+  listingId: string
+  listingTitle: string
+  threadId: string
+  createdAt: string
+}
+
 const api = axios.create({ baseURL: '/api/community-requests', timeout: 15000 })
 const bearer = (token: string) => ({ Authorization: `Bearer ${token}` })
 
@@ -51,4 +61,12 @@ export async function setCommunityRequestClosed(token: string, id: string, close
 export async function offerCommunityItem(token: string, requestId: string, listingId: string, message: string) {
   return (await api.post<{ threadId: string }>(`/${encodeURIComponent(requestId)}/offers`,
     { listingId, message }, { headers: bearer(token) })).data
+}
+
+export async function getMyCommunityOffers(token: string) {
+  return (await api.get<CommunityOffer[]>('/offers/mine', { headers: bearer(token) })).data
+}
+
+export async function withdrawCommunityOffer(token: string, id: string) {
+  await api.post(`/offers/${encodeURIComponent(id)}/withdraw`, undefined, { headers: bearer(token) })
 }

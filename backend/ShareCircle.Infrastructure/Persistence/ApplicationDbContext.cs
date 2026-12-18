@@ -42,6 +42,7 @@ public class ApplicationDbContext
     public DbSet<MemberReview> MemberReviews => Set<MemberReview>();
     public DbSet<ModerationAction> ModerationActions => Set<ModerationAction>();
     public DbSet<CommunityItemRequest> CommunityItemRequests => Set<CommunityItemRequest>();
+    public DbSet<CommunityOffer> CommunityOffers => Set<CommunityOffer>();
 
     public DbSet<BorrowingTransaction> BorrowingTransactions => Set<BorrowingTransaction>();
 

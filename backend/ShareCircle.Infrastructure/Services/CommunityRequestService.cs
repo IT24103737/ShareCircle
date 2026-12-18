@@ -5,11 +5,37 @@ using ShareCircle.Domain.Entities;
 using ShareCircle.Domain.Enums;
 using ShareCircle.Application.DTOs.Messages;
 using ShareCircle.Infrastructure.Persistence;
+using Npgsql;
 
 namespace ShareCircle.Infrastructure.Services;
 
 internal sealed class CommunityRequestService(ApplicationDbContext context, IMessageService messages) : ICommunityRequestService
 {
+    public async Task<IReadOnlyList<CommunityOfferResponse>> MyOffersAsync(Guid memberId,
+        CancellationToken cancellationToken) => await context.CommunityOffers.AsNoTracking()
+            .Where(item => item.OffererId == memberId && item.WithdrawnAt == null && !item.Request.IsClosed)
+            .OrderByDescending(item => item.CreatedAt)
+            .Select(item => new CommunityOfferResponse(item.Id, item.RequestId, item.Request.Title,
+                item.ListingId, item.Listing.Title, item.ThreadId, item.CreatedAt))
+            .ToListAsync(cancellationToken);
+
+    public async Task<CommunityRequestWriteStatus> WithdrawOfferAsync(Guid memberId, Guid offerId,
+        CancellationToken cancellationToken)
+    {
+        var offer = await context.CommunityOffers.SingleOrDefaultAsync(item => item.Id == offerId &&
+            item.OffererId == memberId && item.WithdrawnAt == null, cancellationToken);
+        if (offer is null) return CommunityRequestWriteStatus.NotFound;
+        await using var transaction = await context.Database.BeginTransactionAsync(cancellationToken);
+        offer.WithdrawnAt = DateTimeOffset.UtcNow;
+        var notice = await messages.SendAsync(memberId, offer.ThreadId,
+            "I withdrew my offer for this community request.", cancellationToken);
+        if (notice.Status != MessageWriteStatus.Saved) return CommunityRequestWriteStatus.Conflict;
+        try { await context.SaveChangesAsync(cancellationToken); }
+        catch (DbUpdateConcurrencyException) { return CommunityRequestWriteStatus.Conflict; }
+        await transaction.CommitAsync(cancellationToken);
+        return CommunityRequestWriteStatus.Saved;
+    }
+
     public async Task<CommunityOfferResult> OfferAsync(Guid memberId, Guid requestId,
         CommunityOfferInput input, CancellationToken cancellationToken)
     {
@@ -28,6 +54,9 @@ internal sealed class CommunityRequestService(ApplicationDbContext context, IMes
                 user.EmailConfirmed && user.PhoneNumberConfirmed, cancellationToken))
             return new CommunityOfferResult(CommunityRequestWriteStatus.NotFound);
         if (itemRequest.RequesterId == memberId) return new CommunityOfferResult(CommunityRequestWriteStatus.Invalid);
+        if (await context.CommunityOffers.AnyAsync(item => item.ListingId == input.ListingId &&
+            item.WithdrawnAt == null, cancellationToken))
+            return new CommunityOfferResult(CommunityRequestWriteStatus.Conflict);
         if (!await context.ItemListings.AnyAsync(item => item.Id == input.ListingId &&
             item.OwnerId == memberId && !item.IsModerated && item.Status == ListingStatus.Available &&
             item.Category.IsActive, cancellationToken))
@@ -44,6 +73,15 @@ internal sealed class CommunityRequestService(ApplicationDbContext context, IMes
             $"About your community request '{itemRequest.Title}': {note}", cancellationToken);
         if (sent.Status != MessageWriteStatus.Saved)
             return new CommunityOfferResult(CommunityRequestWriteStatus.Conflict);
+        context.CommunityOffers.Add(new CommunityOffer
+        {
+            RequestId = requestId, ListingId = input.ListingId, OffererId = memberId,
+            ThreadId = thread.Thread.Id, CreatedAt = DateTimeOffset.UtcNow
+        });
+        try { await context.SaveChangesAsync(cancellationToken); }
+        catch (DbUpdateException error) when (error.InnerException is PostgresException
+            { SqlState: PostgresErrorCodes.UniqueViolation })
+        { return new CommunityOfferResult(CommunityRequestWriteStatus.Conflict); }
         await transaction.CommitAsync(cancellationToken);
         return new CommunityOfferResult(CommunityRequestWriteStatus.Saved, thread.Thread.Id);
     }
@@ -91,11 +129,16 @@ internal sealed class CommunityRequestService(ApplicationDbContext context, IMes
         if (item is null) return new CommunityRequestWriteResult(CommunityRequestWriteStatus.NotFound);
         if (item.IsClosed != isClosed)
         {
+            await using var transaction = await context.Database.BeginTransactionAsync(cancellationToken);
             item.IsClosed = isClosed;
             item.UpdatedAt = DateTimeOffset.UtcNow;
+            if (isClosed) await context.CommunityOffers.Where(offer => offer.RequestId == id &&
+                offer.WithdrawnAt == null).ExecuteUpdateAsync(setters => setters
+                .SetProperty(offer => offer.WithdrawnAt, item.UpdatedAt), cancellationToken);
             try { await context.SaveChangesAsync(cancellationToken); }
             catch (DbUpdateConcurrencyException)
             { return new CommunityRequestWriteResult(CommunityRequestWriteStatus.Conflict); }
+            await transaction.CommitAsync(cancellationToken);
         }
         return new CommunityRequestWriteResult(CommunityRequestWriteStatus.Saved,
             await GetResponseAsync(id, cancellationToken));

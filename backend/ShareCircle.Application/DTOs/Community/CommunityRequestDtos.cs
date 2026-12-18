@@ -37,3 +37,5 @@ public sealed class CommunityOfferInput
     public string Message { get; set; } = string.Empty;
 }
 public sealed record CommunityOfferResult(CommunityRequestWriteStatus Status, Guid? ThreadId = null);
+public sealed record CommunityOfferResponse(Guid Id, Guid RequestId, string RequestTitle,
+    Guid ListingId, string ListingTitle, Guid ThreadId, DateTimeOffset CreatedAt);

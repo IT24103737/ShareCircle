@@ -56,6 +56,8 @@ public sealed class ItemCatalogApiTests : IClassFixture<DatabaseFixture>, IAsync
         await using var context = _database.CreateContext();
         if (_userIds.Count > 0)
         {
+            await context.CommunityOffers.Where(item => _userIds.Contains(item.OffererId) ||
+                _userIds.Contains(item.Request.RequesterId)).ExecuteDeleteAsync();
             await context.CommunityItemRequests.Where(item => _userIds.Contains(item.RequesterId)).ExecuteDeleteAsync();
             await context.ModerationActions.Where(action => _userIds.Contains(action.ActorId)).ExecuteDeleteAsync();
             await context.MemberReviews.Where(item => _userIds.Contains(item.ReviewerId) ||
@@ -131,6 +133,11 @@ public sealed class ItemCatalogApiTests : IClassFixture<DatabaseFixture>, IAsync
         Assert.Equal(HttpStatusCode.OK, offer.StatusCode);
         var offerBody = await offer.Content.ReadFromJsonAsync<JsonElement>();
         var threadId = offerBody.GetProperty("threadId").GetGuid();
+        var activeOffers = await other.GetFromJsonAsync<CommunityOfferResponse[]>($"{path}/offers/mine");
+        var activeOffer = Assert.Single(activeOffers!);
+        Assert.Equal(offeredListing.Id, activeOffer.ListingId);
+        using var duplicateOffer = await other.PostAsJsonAsync($"{path}/{created.Id}/offers", offerInput);
+        Assert.Equal(HttpStatusCode.Conflict, duplicateOffer.StatusCode);
         var conversation = await requester.GetFromJsonAsync<DirectMessagePage>($"/api/messages/threads/{threadId}");
         Assert.NotNull(conversation);
         Assert.Contains(conversation.Items, message => message.Body.Contains("Sewing machine"));
@@ -142,6 +149,11 @@ public sealed class ItemCatalogApiTests : IClassFixture<DatabaseFixture>, IAsync
         Assert.Equal(HttpStatusCode.OK, handedOver.StatusCode);
         using var onLoanOffer = await other.PostAsJsonAsync($"{path}/{created.Id}/offers", offerInput);
         Assert.Equal(HttpStatusCode.Conflict, onLoanOffer.StatusCode);
+        using var wrongWithdraw = await outsider.PostAsync($"{path}/offers/{activeOffer.Id}/withdraw", null);
+        Assert.Equal(HttpStatusCode.NotFound, wrongWithdraw.StatusCode);
+        using var withdraw = await other.PostAsync($"{path}/offers/{activeOffer.Id}/withdraw", null);
+        Assert.Equal(HttpStatusCode.NoContent, withdraw.StatusCode);
+        Assert.Empty((await other.GetFromJsonAsync<CommunityOfferResponse[]>($"{path}/offers/mine"))!);
 
         using var denied = await other.PostAsync($"{path}/{created.Id}/close", null);
         Assert.Equal(HttpStatusCode.NotFound, denied.StatusCode);

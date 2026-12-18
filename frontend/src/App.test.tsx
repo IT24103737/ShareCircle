@@ -101,6 +101,7 @@ vi.mock('./messages/api', () => ({
 vi.mock('./community/api', () => ({
   getCommunityRequests: vi.fn(), getMyCommunityRequests: vi.fn(),
   createCommunityRequest: vi.fn(), setCommunityRequestClosed: vi.fn(), offerCommunityItem: vi.fn(),
+  getMyCommunityOffers: vi.fn(), withdrawCommunityOffer: vi.fn(),
 }))
 
 const email = 'member@example.test'
@@ -175,6 +176,7 @@ beforeEach(() => {
   vi.mocked(itemsApi.getCategories).mockResolvedValue([category])
   vi.mocked(communityApi.getCommunityRequests).mockResolvedValue({ items: [], page: 1, pageSize: 20, totalCount: 0 })
   vi.mocked(communityApi.getMyCommunityRequests).mockResolvedValue({ items: [], page: 1, pageSize: 20, totalCount: 0 })
+  vi.mocked(communityApi.getMyCommunityOffers).mockResolvedValue([])
   vi.mocked(itemsApi.getListings).mockResolvedValue({ items: [listing], page: 1, pageSize: 20, totalCount: 1 })
   vi.mocked(itemsApi.getListing).mockResolvedValue(listing)
   vi.mocked(itemsApi.getMyListings).mockResolvedValue({ items: [listing], page: 1, pageSize: 20, totalCount: 1 })
@@ -234,6 +236,26 @@ describe('ShareCircle browser authentication', () => {
     await waitFor(() => expect(communityApi.offerCommunityItem).toHaveBeenCalledWith(
       'restored', 'need-1', 'item-1', 'You can use my item.'))
     await waitFor(() => expect(screen.getByTestId('route')).toHaveTextContent('/messages/thread-1'))
+  })
+
+  it('excludes an already offered item until the member withdraws its offer', async () => {
+    vi.mocked(api.refreshBrowserSession).mockResolvedValue({ accessToken: 'restored', accessTokenExpiresAt: expiresLater() })
+    vi.mocked(communityApi.getCommunityRequests).mockResolvedValue({
+      items: [{ id: 'need-2', requesterId: 'neighbor', requesterName: 'Neighbor',
+        categoryId: category.id, categoryName: category.name, title: 'Toy car',
+        description: 'Needed for a child to play.', city: 'Colombo', isClosed: false,
+        createdAt: expiresLater(), updatedAt: expiresLater() }], page: 1, pageSize: 20, totalCount: 1,
+    })
+    vi.mocked(communityApi.getMyCommunityOffers)
+      .mockResolvedValueOnce([{ id: 'offer-1', requestId: 'need-1', requestTitle: 'Office chair',
+        listingId: 'item-1', listingTitle: 'Cordless drill', threadId: 'thread-1', createdAt: expiresLater() }])
+      .mockResolvedValue([])
+    const user = open('/community-requests')
+    await user.click(await screen.findByRole('button', { name: 'Offer an item' }))
+    expect(screen.queryByRole('option', { name: 'Cordless drill' })).not.toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Withdraw offer' }))
+    await waitFor(() => expect(communityApi.withdrawCommunityOffer).toHaveBeenCalledWith('restored', 'offer-1'))
+    expect(await screen.findByRole('option', { name: 'Cordless drill' })).toBeInTheDocument()
   })
 
   it('returns to a community need after listing an item to offer', async () => {

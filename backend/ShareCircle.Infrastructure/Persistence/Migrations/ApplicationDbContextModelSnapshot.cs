@@ -326,6 +326,51 @@ namespace ShareCircle.Infrastructure.Persistence.Migrations
                     b.ToTable("CommunityItemRequests", (string)null);
                 });
 
+            modelBuilder.Entity("ShareCircle.Domain.Entities.CommunityOffer", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid>("ListingId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("OffererId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("RequestId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("ThreadId")
+                        .HasColumnType("uuid");
+
+                    b.Property<uint>("Version")
+                        .IsConcurrencyToken()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("xid")
+                        .HasColumnName("xmin");
+
+                    b.Property<DateTimeOffset?>("WithdrawnAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ListingId")
+                        .IsUnique()
+                        .HasFilter("\"WithdrawnAt\" IS NULL");
+
+                    b.HasIndex("ThreadId");
+
+                    b.HasIndex("OffererId", "CreatedAt");
+
+                    b.HasIndex("RequestId", "CreatedAt");
+
+                    b.ToTable("CommunityOffers", (string)null);
+                });
+
             modelBuilder.Entity("ShareCircle.Domain.Entities.DirectMessage", b =>
                 {
                     b.Property<Guid>("Id")
@@ -1200,6 +1245,37 @@ namespace ShareCircle.Infrastructure.Persistence.Migrations
                         .IsRequired();
 
                     b.Navigation("Category");
+                });
+
+            modelBuilder.Entity("ShareCircle.Domain.Entities.CommunityOffer", b =>
+                {
+                    b.HasOne("ShareCircle.Domain.Entities.ItemListing", "Listing")
+                        .WithMany()
+                        .HasForeignKey("ListingId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("ShareCircle.Infrastructure.Identity.ApplicationUser", null)
+                        .WithMany()
+                        .HasForeignKey("OffererId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("ShareCircle.Domain.Entities.CommunityItemRequest", "Request")
+                        .WithMany()
+                        .HasForeignKey("RequestId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("ShareCircle.Domain.Entities.MessageThread", null)
+                        .WithMany()
+                        .HasForeignKey("ThreadId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("Listing");
+
+                    b.Navigation("Request");
                 });
 
             modelBuilder.Entity("ShareCircle.Domain.Entities.DirectMessage", b =>
