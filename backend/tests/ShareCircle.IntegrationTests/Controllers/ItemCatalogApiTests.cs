@@ -701,6 +701,11 @@ public sealed class ItemCatalogApiTests : IClassFixture<DatabaseFixture>, IAsync
         Assert.True((await handover.Content.ReadFromJsonAsync<BorrowRequestResponse>())!.OwnerHandoverConfirmed);
         Assert.True((await owner.GetFromJsonAsync<ListingPage>($"{ListingsPath}/mine"))!.Items
             .Single(item => item.Id == listing.Id).IsOnLoan);
+        using var blockedWhileOnLoan = await stranger.PostAsJsonAsync("/api/borrowing", new CreateBorrowRequest
+        {
+            ListingId = listing.Id, StartDate = start.AddDays(10), EndDate = start.AddDays(12)
+        });
+        Assert.Equal(HttpStatusCode.Conflict, blockedWhileOnLoan.StatusCode);
         using var duplicateHandover = await owner.PostAsync($"{path}/handover/confirm-owner", null);
         Assert.Equal(HttpStatusCode.Conflict, duplicateHandover.StatusCode);
         using var receipt = await borrower.PostAsync($"{path}/handover/confirm-receipt", null);
@@ -731,6 +736,11 @@ public sealed class ItemCatalogApiTests : IClassFixture<DatabaseFixture>, IAsync
         Assert.Equal(BorrowingTransactionStatus.Completed, completed.TransactionStatus);
         Assert.False((await owner.GetFromJsonAsync<ListingPage>($"{ListingsPath}/mine"))!.Items
             .Single(item => item.Id == listing.Id).IsOnLoan);
+        using var reopenedAfterReturn = await stranger.PostAsJsonAsync("/api/borrowing", new CreateBorrowRequest
+        {
+            ListingId = listing.Id, StartDate = start.AddDays(10), EndDate = start.AddDays(12)
+        });
+        Assert.Equal(HttpStatusCode.Created, reopenedAfterReturn.StatusCode);
         using var newApproval = await owner.PostAsync($"/api/borrowing/{overlapping.Id}/approve", null);
         Assert.Equal(HttpStatusCode.OK, newApproval.StatusCode);
     }

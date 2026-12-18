@@ -98,7 +98,7 @@ public sealed class BorrowingController(IBorrowRequestService borrowing, IBorrow
     private ActionResult Failure(BorrowWriteStatus status) => status switch
     {
         BorrowWriteStatus.Invalid => BadRequest(new { Message = "Choose a future date range for another member's available borrowing item." }),
-        BorrowWriteStatus.Conflict => Conflict(new { Message = "This request changed or its dates overlap an approved reservation." }),
+        BorrowWriteStatus.Conflict => Conflict(new { Message = "This item is on loan, or its dates overlap an approved reservation. Try again after the return is confirmed." }),
         _ => NotFound()
     };
 

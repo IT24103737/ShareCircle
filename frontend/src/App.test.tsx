@@ -483,6 +483,14 @@ describe('item discovery and listing management', () => {
     expect(screen.getByRole('link', { name: 'Cordless drill' })).toBeInTheDocument()
   })
 
+  it('does not offer borrowing while another member has the item', async () => {
+    vi.mocked(api.refreshBrowserSession).mockResolvedValue({ accessToken: 'restored', accessTokenExpiresAt: expiresLater() })
+    vi.mocked(itemsApi.getListing).mockResolvedValue({ ...listing, ownerId: 'neighbor', isOnLoan: true })
+    open('/listings/item-1')
+    expect(await screen.findByText('Borrowing requests open again after the owner confirms its return.', { exact: false })).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Send borrowing request' })).not.toBeInTheDocument()
+  })
+
   it('saves another member’s item and opens the private wishlist', async () => {
     vi.mocked(api.refreshBrowserSession).mockResolvedValue({ accessToken: 'restored', accessTokenExpiresAt: expiresLater() })
     const neighborItem = { ...listing, ownerId: 'neighbor' }

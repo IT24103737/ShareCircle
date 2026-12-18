@@ -38,6 +38,8 @@ internal sealed class BorrowRequestService(ApplicationDbContext context) : IBorr
                 owner.EmailConfirmed && owner.PhoneNumberConfirmed), cancellationToken);
         if (listing is null) return new BorrowWriteResult(BorrowWriteStatus.NotFound);
         if (listing.OwnerId == borrowerId) return new BorrowWriteResult(BorrowWriteStatus.Invalid);
+        if (await IsOnLoanAsync(listing.Id, cancellationToken))
+            return new BorrowWriteResult(BorrowWriteStatus.Conflict);
 
         var request = BorrowRequest.Create(listing.Id, borrowerId, input.StartDate, input.EndDate,
             DateTimeOffset.UtcNow);
@@ -87,6 +89,7 @@ internal sealed class BorrowRequestService(ApplicationDbContext context) : IBorr
             request.Listing.IsModerated || request.Listing.Status != ListingStatus.Available ||
             request.Listing.ListingType != ListingType.Borrow ||
             !request.Listing.Category.IsActive ||
+            await IsOnLoanAsync(listingId, cancellationToken) ||
             !await context.Users.AnyAsync(user => user.Id == request.BorrowerId && user.IsActive &&
                 user.EmailConfirmed && user.PhoneNumberConfirmed, cancellationToken))
         {
@@ -188,6 +191,13 @@ internal sealed class BorrowRequestService(ApplicationDbContext context) : IBorr
             .SingleOrDefaultAsync(request => request.Id == requestId &&
                 request.Listing.OwnerId == ownerId, cancellationToken);
     }
+
+    private Task<bool> IsOnLoanAsync(Guid listingId, CancellationToken cancellationToken) =>
+        context.BorrowingTransactions.AnyAsync(transaction => transaction.ListingId == listingId &&
+            ((transaction.Status == BorrowingTransactionStatus.Reserved &&
+              transaction.OwnerHandoverConfirmedAt != null) ||
+             transaction.Status == BorrowingTransactionStatus.Active ||
+             transaction.Status == BorrowingTransactionStatus.ReturnPending), cancellationToken);
 
     private static async Task<BorrowRequestPage> ReadPageAsync(IQueryable<BorrowRequest> requests,
         ListingPageQuery query, CancellationToken cancellationToken)
