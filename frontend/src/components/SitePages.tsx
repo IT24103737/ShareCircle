@@ -20,6 +20,8 @@ export function HomePage() {
         <Brand />
         <nav aria-label="Account" className="header-actions">
           <Link className="header-link" to="/listings">Browse items</Link>
+          <Link className="header-link" to="/about">About us</Link>
+          <Link className="header-link" to="/contact">Contact us</Link>
           {authenticated ? <Link className="header-link" to="/dashboard">Dashboard</Link> : (
             <>
               <Link className="header-link" to="/login">Log in</Link>
@@ -32,11 +34,11 @@ export function HomePage() {
         <section className="hero-copy">
           <span className="hero-kicker">A more generous way to live</span>
           <h1><span>Share more.</span><br /><em>Waste less.</em></h1>
-          <p>Borrow, lend, donate, and exchange everyday things with people near you.</p>
-          <Link className="button button-primary" to={authenticated ? '/dashboard' : '/register'}>
+          <p className="hero-tagline">Borrow, lend, donate, and exchange everyday things with people near you.</p>
+          <div className="hero-actions"><Link className="button button-primary" to={authenticated ? '/dashboard' : '/register'}>
             {authenticated ? 'Open dashboard' : 'Get started'} <ArrowRight size={19} aria-hidden="true" />
           </Link>
-          <Link className="text-link hero-browse-link" to="/listings">Browse listings <ArrowRight size={17} aria-hidden="true" /></Link>
+          <Link className="button button-outline" to="/listings">Browse listings <ArrowRight size={17} aria-hidden="true" /></Link></div>
         </section>
         <div className="community-photo hero-photo" role="img" aria-label="Neighbors sharing a toolbox over a garden fence" />
       </main>

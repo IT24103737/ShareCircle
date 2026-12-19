@@ -304,6 +304,30 @@ describe('ShareCircle browser authentication', () => {
     expect(screen.getByRole('heading', { name: /share more.*waste less/i })).toBeInTheDocument()
     expect(screen.getByRole('link', { name: 'Get started' })).toHaveAttribute('href', '/register')
     expect(screen.getByRole('link', { name: 'Log in' })).toHaveAttribute('href', '/login')
+    expect(screen.getByRole('link', { name: 'About us' })).toHaveAttribute('href', '/about')
+    expect(screen.getByRole('link', { name: 'Contact us' })).toHaveAttribute('href', '/contact')
+  })
+
+  it('shows public About and Contact pages', async () => {
+    const user = open('/about')
+    expect(screen.getByRole('heading', { name: 'Useful things deserve to be shared.' })).toBeInTheDocument()
+    await user.click(screen.getByRole('link', { name: 'Contact us' }))
+    expect(screen.getByRole('heading', { name: 'We would like to hear from you.' })).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Report a technical issue' })).toHaveAttribute('rel', 'noopener noreferrer')
+  })
+
+  it('groups personal destinations under the profile menu', async () => {
+    vi.mocked(api.refreshBrowserSession).mockResolvedValue({ accessToken: 'restored', accessTokenExpiresAt: expiresLater() })
+    const user = open('/listings')
+    const menu = await screen.findByRole('button', { name: 'Profile menu' })
+    expect(screen.queryByRole('link', { name: 'Messages' })).not.toBeInTheDocument()
+    await user.click(menu)
+    expect(menu).toHaveAttribute('aria-expanded', 'true')
+    expect(screen.getByRole('link', { name: 'Donations' })).toHaveAttribute('href', '/donations')
+    expect(screen.getByRole('link', { name: 'Messages' })).toHaveAttribute('href', '/messages')
+    expect(screen.getByRole('link', { name: 'Wishlist' })).toHaveAttribute('href', '/wishlist')
+    await user.keyboard('{Escape}')
+    expect(screen.queryByRole('link', { name: 'Messages' })).not.toBeInTheDocument()
   })
 
   it('redirects anonymous visitors and returns them to the intended page after login', async () => {
@@ -593,6 +617,7 @@ describe('item discovery and listing management', () => {
     await user.click(await screen.findByRole('button', { name: 'Save to wishlist' }))
     expect(itemsApi.saveToWishlist).toHaveBeenCalledWith('restored', 'item-1')
     expect(await screen.findByRole('button', { name: 'Remove from wishlist' })).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Profile menu' }))
     await user.click(screen.getByRole('link', { name: 'Wishlist' }))
     expect(await screen.findByRole('heading', { name: 'My wishlist' })).toBeInTheDocument()
     expect(await screen.findByRole('link', { name: 'Cordless drill' })).toBeInTheDocument()
@@ -829,6 +854,16 @@ describe('item discovery and listing management', () => {
     expect(messagesApi.startMessageThread).toHaveBeenCalledWith('restored', 'item-1')
     expect(await screen.findByRole('heading', { name: 'Messages' })).toBeInTheDocument()
     expect(screen.getByTestId('route')).toHaveTextContent('/messages/thread-1')
+  })
+
+  it('shows the date of the latest message on each conversation', async () => {
+    vi.mocked(api.refreshBrowserSession).mockResolvedValue({ accessToken: 'restored', accessTokenExpiresAt: expiresLater() })
+    const updatedAt = '2026-12-19T08:30:00Z'
+    vi.mocked(messagesApi.getMessageThreads).mockResolvedValue({ items: [{ ...messageThread, updatedAt, lastMessagePreview: 'See you tomorrow' }], page: 1, pageSize: 20, totalCount: 1 })
+    open('/messages')
+    expect(await screen.findByText('See you tomorrow')).toBeInTheDocument()
+    expect(screen.getByText(/Last message:/)).toBeInTheDocument()
+    expect(screen.getByText(/Last message:/).querySelector('time')).toHaveAttribute('dateTime', updatedAt)
   })
 
   it('sends a private message and refreshes the conversation', async () => {

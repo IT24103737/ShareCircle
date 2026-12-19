@@ -2,6 +2,7 @@
 .message-thread-card { display: flex; align-items: center; min-width: 0; gap: 12px; padding: 15px; border: 1px solid var(--line); border-radius: 13px; background: linear-gradient(155deg, var(--card-highlight), var(--surface) 62%); color: var(--text); box-shadow: 0 12px 30px #06140e35; }
 .message-thread-card > span { display: grid; gap: 4px; flex: 1; min-width: 0; }
 .message-thread-card small, .message-thread-card > span > span { color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.message-thread-card .message-thread-date { margin-top: 5px; font-size: 12px; }
 .message-conversation { display: grid; gap: 16px; max-width: 800px; margin-top: 22px; padding: 24px; border: 1px solid var(--line); border-radius: 14px; background: linear-gradient(155deg, var(--surface-raised), var(--surface) 62%); box-shadow: 0 12px 30px #06140e35; }
 .message-conversation h2 { margin: 0; }
 .message-conversation > p { margin: 0; color: var(--muted); }

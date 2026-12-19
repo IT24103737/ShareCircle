@@ -14,6 +14,7 @@ import { NotificationProvider } from './notifications/NotificationProvider'
 import { MessagesPage } from './messages/MessagesPage'
 import { CommunityRequestsPage } from './community/CommunityRequestsPage'
 import { ThemePreview } from './theme/ThemePreview'
+import { AboutPage, ContactPage } from './components/InfoPages'
 
 export default function App() {
   return (
@@ -21,6 +22,8 @@ export default function App() {
       <NotificationProvider>
       <Routes>
         <Route path="/" element={<HomePage />} />
+        <Route path="/about" element={<AboutPage />} />
+        <Route path="/contact" element={<ContactPage />} />
         <Route path="/listings" element={<DiscoveryPage />} />
         <Route path="/community-requests" element={<CommunityRequestsPage />} />
         <Route path="/listings/:id" element={<ListingDetailPage />} />

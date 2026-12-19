@@ -85,7 +85,7 @@ export function MessagesPage() {
       {!threads && !error && <p role="status">Loading conversations…</p>}
       {threads && (threads.items.length ? <div className="message-thread-list">{threads.items.map(thread =>
         <Link className="message-thread-card" to={`/messages/${thread.id}`} key={thread.id}>
-          <MessageSquare size={22} aria-hidden="true" /><span><strong>{thread.listingTitle}</strong><small>{thread.otherMemberName}</small><span>{thread.lastMessagePreview ?? 'Start the conversation'}</span></span><ArrowRight size={18} aria-hidden="true" />
+          <MessageSquare size={22} aria-hidden="true" /><span><strong>{thread.listingTitle}</strong><small>{thread.otherMemberName}</small><span>{thread.lastMessagePreview ?? 'Start the conversation'}</span><small className="message-thread-date">{thread.lastMessagePreview ? 'Last message' : 'Started'}: <time dateTime={thread.updatedAt}>{new Date(thread.updatedAt).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' })}</time></small></span><ArrowRight size={18} aria-hidden="true" />
         </Link>)}</div> : <p className="listing-empty">No conversations yet. Open another member's listing to message its owner.</p>)}
       {threads && <PageNav current={threads.page} total={threads.totalCount} pageSize={threads.pageSize} href={next => `/messages?page=${next}`} />}
     </>}
