@@ -37,6 +37,16 @@ public sealed class BorrowingController(IBorrowRequestService borrowing, IBorrow
         return Ok(await borrowing.GetIncomingAsync(UserId, query, cancellationToken));
     }
 
+    [HttpGet("{id:guid}/photo")]
+    public async Task<IActionResult> GetPhoto(Guid id, CancellationToken cancellationToken)
+    {
+        var photo = await borrowing.GetPhotoAsync(UserId, id, cancellationToken);
+        if (photo is null) return NotFound();
+        Response.Headers["X-Content-Type-Options"] = "nosniff";
+        Response.Headers["Cache-Control"] = "no-store";
+        return File(photo, "image/png");
+    }
+
     [HttpPost("{id:guid}/approve")]
     public Task<ActionResult<BorrowRequestResponse>> Approve(Guid id, CancellationToken cancellationToken) =>
         Apply(() => borrowing.ApproveAsync(UserId, id, cancellationToken));

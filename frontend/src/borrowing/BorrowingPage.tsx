@@ -1,4 +1,4 @@
-import { ArrowRight, CalendarDays } from 'lucide-react'
+import { ArrowRight, CalendarDays, PackageOpen } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import type { FormEvent } from 'react'
 import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom'
@@ -8,7 +8,7 @@ import { useAuth } from '../auth/session'
 import { FormMessages } from '../components/AuthLayout'
 import { ItemShell, PageNav } from '../items/ItemPages'
 import { useNotifications } from '../notifications/session'
-import { changeBorrowRequest, getBorrowHandoverQr, getBorrowRequests, getBorrowReturnQr, recordReturnCondition, redeemBorrowHandoverQr, redeemBorrowReturnQr } from './api'
+import { changeBorrowRequest, getBorrowHandoverQr, getBorrowRequestPhoto, getBorrowRequests, getBorrowReturnQr, recordReturnCondition, redeemBorrowHandoverQr, redeemBorrowReturnQr } from './api'
 import type { BorrowAction, BorrowRequest, BorrowRequestPage } from './api'
 import type { ItemCondition } from '../items/api'
 import './borrowing.css'
@@ -152,6 +152,22 @@ function RequestCard({ request, direction, busy, act, reportCondition }: {
   const [qrError, setQrError] = useState('')
   const [copyNotice, setCopyNotice] = useState('')
   const [qrExpires, setQrExpires] = useState('')
+  const [photoUrl, setPhotoUrl] = useState<string | null>(null)
+
+  useEffect(() => {
+    if (!accessToken) return
+    let active = true
+    let objectUrl: string | null = null
+    void getBorrowRequestPhoto(accessToken, request.id).then((photo) => {
+      if (!active || !photo) return
+      objectUrl = URL.createObjectURL(photo)
+      setPhotoUrl(objectUrl)
+    }, () => { /* Keep the placeholder when the photo cannot be loaded. */ })
+    return () => {
+      active = false
+      if (objectUrl) URL.revokeObjectURL(objectUrl)
+    }
+  }, [accessToken, request.id])
 
   function submitCondition(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
@@ -176,8 +192,11 @@ function RequestCard({ request, direction, busy, act, reportCondition }: {
 
   return <article className="borrowing-card">
     <div className="borrowing-card-top"><CalendarDays size={21} aria-hidden="true" /><span className="listing-pill">{request.status}</span></div>
-    <h3><Link to={`/listings/${request.listingId}`}>{request.listingTitle}</Link></h3>
-    <p>{request.startDate} to {request.endDate} (return date)</p>
+    <div className="borrowing-card-summary">
+      <div className="borrowing-thumb">{photoUrl ? <img src={photoUrl} alt={`Photo of ${request.listingTitle}`} /> : <PackageOpen size={26} aria-hidden="true" />}</div>
+      <div><h3><Link to={`/listings/${request.listingId}`}>{request.listingTitle}</Link></h3>
+        <p>{request.startDate} to {request.endDate} (return date)</p></div>
+    </div>
     {request.transactionStatus && <p>Handover: {request.transactionStatus === 'Reserved'
       ? (request.ownerHandoverConfirmed ? 'Owner confirmed; waiting for borrower' : 'Waiting for owner confirmation')
       : request.transactionStatus === 'Active' ? 'With borrower'

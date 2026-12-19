@@ -12,6 +12,8 @@ the [README](../README.md#local-setup). The frontend is at
    **Cordless drill**, select **Borrow**, and enter your city. Use a description
    without an address, phone number, or other private contact information.
 3. Create the listing. It should appear in **My listings** and public browsing.
+   On wide screens, the listing cards use four compact columns; they reduce to
+   fewer columns on smaller screens.
 4. Open **Edit your listing** to add or replace a cover photo. The browser
    accepts JPG, PNG, or WebP and prepares a PNG for upload.
 5. Open **Edit public profile** from your dashboard. Add a public display name,

@@ -66,6 +66,7 @@ vi.mock('./profiles/api', () => ({
 vi.mock('./borrowing/api', () => ({
   createBorrowRequest: vi.fn(),
   getBorrowRequests: vi.fn(),
+  getBorrowRequestPhoto: vi.fn(),
   changeBorrowRequest: vi.fn(),
   recordReturnCondition: vi.fn(),
   getBorrowHandoverQr: vi.fn(),
@@ -197,6 +198,7 @@ beforeEach(() => {
   vi.mocked(profilesApi.getMyPublicProfile).mockResolvedValue({ ...publicProfile, userId: 'member', displayName: 'ShareCircle member', bio: null, city: null })
   vi.mocked(profilesApi.updateMyPublicProfile).mockResolvedValue({ ...publicProfile, userId: 'member' })
   vi.mocked(borrowingApi.getBorrowRequests).mockResolvedValue({ items: [], page: 1, pageSize: 20, totalCount: 0 })
+  vi.mocked(borrowingApi.getBorrowRequestPhoto).mockResolvedValue(null)
   vi.mocked(borrowingApi.createBorrowRequest).mockResolvedValue(borrowRequest)
   vi.mocked(donationsApi.getDonationRequests).mockResolvedValue({ items: [], page: 1, pageSize: 20, totalCount: 0 })
   vi.mocked(donationsApi.createDonationRequest).mockResolvedValue(donationRequest)
@@ -671,6 +673,27 @@ describe('item discovery and listing management', () => {
     await user.click(await screen.findByRole('button', { name: 'Approve' }))
     expect(borrowingApi.changeBorrowRequest).toHaveBeenCalledWith('restored', 'request-1', 'approve')
     expect(await screen.findByText('Approved')).toBeInTheDocument()
+  })
+
+  it('shows a compact photo in a borrowing request when one exists', async () => {
+    vi.mocked(api.refreshBrowserSession).mockResolvedValue({ accessToken: 'restored', accessTokenExpiresAt: expiresLater() })
+    vi.mocked(borrowingApi.getBorrowRequests).mockImplementation(async (_token, direction) => {
+      const items = direction === 'incoming' ? [borrowRequest] : []
+      return { items, page: 1, pageSize: 20, totalCount: items.length }
+    })
+    vi.mocked(borrowingApi.getBorrowRequestPhoto).mockResolvedValue(new Blob(['photo'], { type: 'image/png' }))
+    class TestUrl extends URL {
+      static createObjectURL() { return 'blob:request-photo' }
+      static revokeObjectURL() { /* Cleaned up by the component. */ }
+    }
+    vi.stubGlobal('URL', TestUrl)
+    try {
+      open('/borrowing')
+      expect(await screen.findByRole('img', { name: 'Photo of Cordless drill' })).toHaveAttribute('src', 'blob:request-photo')
+      expect(borrowingApi.getBorrowRequestPhoto).toHaveBeenCalledWith('restored', 'request-1')
+    } finally {
+      vi.unstubAllGlobals()
+    }
   })
 
   it('lets an owner confirm handover and shows the next participant step', async () => {

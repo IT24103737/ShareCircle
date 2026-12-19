@@ -49,6 +49,17 @@ export async function getBorrowRequests(token: string, direction: 'outgoing' | '
   return (await api.get<BorrowRequestPage>(`/${direction}`, { headers: bearer(token), params: { page } })).data
 }
 
+export async function getBorrowRequestPhoto(token: string, id: string): Promise<Blob | null> {
+  try {
+    return (await api.get<Blob>(`/${encodeURIComponent(id)}/photo`, {
+      headers: bearer(token), responseType: 'blob',
+    })).data
+  } catch (error) {
+    if (axios.isAxiosError(error) && error.response?.status === 404) return null
+    throw error
+  }
+}
+
 export async function changeBorrowRequest(token: string, id: string, action: BorrowAction) {
   return (await api.post<BorrowRequest>(`/${encodeURIComponent(id)}/${action}`, undefined, { headers: bearer(token) })).data
 }

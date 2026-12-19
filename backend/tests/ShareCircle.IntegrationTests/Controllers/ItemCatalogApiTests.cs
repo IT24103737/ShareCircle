@@ -597,6 +597,48 @@ public sealed class ItemCatalogApiTests : IClassFixture<DatabaseFixture>, IAsync
     }
 
     [Fact]
+    public async Task BorrowingPhoto_IsAvailableOnlyToParticipantsEvenAfterListingIsArchived()
+    {
+        var (_, ownerClient) = await SignInAsync();
+        var (_, borrowerClient) = await SignInAsync();
+        var (_, strangerClient) = await SignInAsync();
+        using var owner = ownerClient;
+        using var borrower = borrowerClient;
+        using var stranger = strangerClient;
+        var listing = await CreateListingAsync(owner, Request(await CategoryAsync()));
+        using var upload = await UploadPhotoAsync(owner, $"{ListingsPath}/{listing.Id}/photo", PngWithMetadata());
+        Assert.Equal(HttpStatusCode.NoContent, upload.StatusCode);
+
+        var start = DateOnly.FromDateTime(DateTime.UtcNow).AddDays(2);
+        using var create = await borrower.PostAsJsonAsync("/api/borrowing", new CreateBorrowRequest
+        {
+            ListingId = listing.Id, StartDate = start, EndDate = start.AddDays(2)
+        });
+        Assert.Equal(HttpStatusCode.Created, create.StatusCode);
+        var request = (await create.Content.ReadFromJsonAsync<BorrowRequestResponse>())!;
+        var path = $"/api/borrowing/{request.Id}/photo";
+
+        using var guestPhoto = await _guest.GetAsync(path);
+        using var strangerPhoto = await stranger.GetAsync(path);
+        using var ownerPhoto = await owner.GetAsync(path);
+        using var borrowerPhoto = await borrower.GetAsync(path);
+        Assert.Equal(HttpStatusCode.Unauthorized, guestPhoto.StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, strangerPhoto.StatusCode);
+        Assert.Equal(HttpStatusCode.OK, ownerPhoto.StatusCode);
+        Assert.Equal(HttpStatusCode.OK, borrowerPhoto.StatusCode);
+        Assert.Equal("image/png", borrowerPhoto.Content.Headers.ContentType?.MediaType);
+
+        using var decline = await owner.PostAsync($"/api/borrowing/{request.Id}/decline", null);
+        Assert.Equal(HttpStatusCode.OK, decline.StatusCode);
+        using var archive = await owner.DeleteAsync($"{ListingsPath}/{listing.Id}");
+        Assert.Equal(HttpStatusCode.NoContent, archive.StatusCode);
+        using var publicPhoto = await _guest.GetAsync($"{ListingsPath}/{listing.Id}/photo");
+        using var privatePhoto = await borrower.GetAsync(path);
+        Assert.Equal(HttpStatusCode.NotFound, publicPhoto.StatusCode);
+        Assert.Equal(HttpStatusCode.OK, privatePhoto.StatusCode);
+    }
+
+    [Fact]
     public async Task Borrowing_ValidatesDatesListingAndParticipantsAndKeepsRequestsPrivate()
     {
         var (ownerId, ownerClient) = await SignInAsync();

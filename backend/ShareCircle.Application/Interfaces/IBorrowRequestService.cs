@@ -11,6 +11,8 @@ public interface IBorrowRequestService
 
     Task<BorrowRequestPage> GetIncomingAsync(Guid ownerId, ListingPageQuery query, CancellationToken cancellationToken);
 
+    Task<byte[]?> GetPhotoAsync(Guid participantId, Guid requestId, CancellationToken cancellationToken);
+
     Task<BorrowWriteResult> ApproveAsync(Guid ownerId, Guid requestId, CancellationToken cancellationToken);
 
     Task<BorrowWriteResult> DeclineAsync(Guid ownerId, Guid requestId, CancellationToken cancellationToken);

@@ -12,6 +12,7 @@ on the Day 3 item listing commit on `feature/item-listings`.
 4. Account A opens **Borrowing requests** and approves or declines the incoming
    request. A second overlapping request cannot be approved while the first
    remains approved.
+   If the listing has a cover photo, both request lists show a small thumbnail.
 5. For an approved request, Account A chooses **Confirm handover**. Account B
    then chooses **Confirm receipt**. After using the item, Account B chooses
    **Start return**, and Account A chooses **Confirm return**. The request is
@@ -31,6 +32,7 @@ All endpoints below require a valid access token.
 | POST | `/api/borrowing` | Request a listed item and date range |
 | GET | `/api/borrowing/outgoing` | Requests sent by the current member |
 | GET | `/api/borrowing/incoming` | Requests for the current member's items |
+| GET | `/api/borrowing/{id}/photo` | Listing photo for this request's owner or borrower |
 | POST | `/api/borrowing/{id}/approve` | Owner approves a pending request |
 | POST | `/api/borrowing/{id}/decline` | Owner declines a pending request |
 | POST | `/api/borrowing/{id}/cancel` | Participant cancels a pending or approved request |
@@ -43,6 +45,9 @@ The creation body is `{ "listingId": "<uuid>", "startDate": "YYYY-MM-DD",
 "endDate": "YYYY-MM-DD" }`. Both list endpoints support `page` and
 `pageSize`, with a maximum page size of 100. Responses include only request,
 item, date, status, and participant IDs. Contact information is not returned.
+The request photo endpoint also works after the listing is archived, but only
+for the two request participants. It returns 404 for unrelated members or a
+request without a photo; it does not make archived photos public.
 
 ## Consistency and current scope
 

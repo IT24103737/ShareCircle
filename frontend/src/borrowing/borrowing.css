@@ -1,9 +1,13 @@
 .borrowing-section { margin-top: 38px; }
 .borrowing-section h2 { font-size: 25px; margin-bottom: 16px; }
-.borrowing-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
+.borrowing-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; gap: 16px; }
 .borrowing-card { padding: 21px; border: 1px solid var(--line); border-radius: 15px; background: linear-gradient(155deg, var(--card-highlight), var(--surface) 62%); box-shadow: 0 12px 30px #06140e35; }
 .borrowing-card-top { display: flex; justify-content: space-between; align-items: center; color: var(--mint); }
-.borrowing-card h3 { font-size: 20px; margin: 13px 0 6px; }
+.borrowing-card-summary { display: flex; align-items: center; gap: 14px; margin: 15px 0 13px; }
+.borrowing-card-summary > div:last-child { min-width: 0; }
+.borrowing-thumb { display: grid; place-items: center; flex: 0 0 76px; width: 76px; height: 76px; overflow: hidden; border-radius: 10px; background: var(--image-start); color: var(--image-ink); }
+.borrowing-thumb img { width: 100%; height: 100%; object-fit: cover; }
+.borrowing-card h3 { font-size: 19px; margin: 0 0 6px; overflow-wrap: anywhere; }
 .borrowing-card h3 a:hover { color: var(--mint); }
 .borrowing-card p { color: var(--muted); margin: 0 0 13px; }
 .borrowing-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 10px; margin-top: 20px; }

@@ -23,6 +23,14 @@ internal sealed class BorrowRequestService(ApplicationDbContext context) : IBorr
 
     private static readonly Func<BorrowRequest, BorrowRequestResponse> Map = Project.Compile();
 
+    public Task<byte[]?> GetPhotoAsync(Guid participantId, Guid requestId,
+        CancellationToken cancellationToken) =>
+        context.BorrowRequests.AsNoTracking()
+            .Where(request => request.Id == requestId &&
+                (request.BorrowerId == participantId || request.Listing.OwnerId == participantId))
+            .Select(request => request.Listing.Photo == null ? null : request.Listing.Photo.Content)
+            .SingleOrDefaultAsync(cancellationToken);
+
     public async Task<BorrowWriteResult> CreateAsync(Guid borrowerId, CreateBorrowRequest input,
         CancellationToken cancellationToken)
     {
