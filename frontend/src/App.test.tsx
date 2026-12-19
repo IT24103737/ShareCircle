@@ -218,6 +218,19 @@ beforeEach(() => {
 })
 
 describe('ShareCircle browser authentication', () => {
+  it('marks the current section in the shared navigation', async () => {
+    vi.mocked(api.refreshBrowserSession).mockResolvedValue({ accessToken: 'restored', accessTokenExpiresAt: expiresLater() })
+    const user = open('/community-requests')
+    expect(await screen.findByRole('link', { name: 'Community needs' })).toHaveAttribute('aria-current', 'page')
+
+    await user.click(await screen.findByRole('link', { name: 'My listings' }))
+    expect(await screen.findByRole('link', { name: 'My listings' })).toHaveAttribute('aria-current', 'page')
+    expect(screen.getByRole('link', { name: 'Browse' })).not.toHaveAttribute('aria-current')
+
+    await user.click(screen.getByRole('link', { name: 'Requests' }))
+    expect(await screen.findByRole('link', { name: 'Requests' })).toHaveAttribute('aria-current', 'page')
+  })
+
   it('lets visitors browse community needs and offers sign in to post', async () => {
     open('/community-requests')
     expect(await screen.findByText('No open requests match these filters.')).toBeInTheDocument()

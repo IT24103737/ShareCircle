@@ -1,7 +1,7 @@
 import { ArrowLeft, ArrowRight, Heart, MapPin, Menu, PackageOpen, Plus, X } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import type { FormEvent, ReactNode } from 'react'
-import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
+import { Link, NavLink, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { readAuthError } from '../auth/api'
 import { useAuth } from '../auth/session'
 import { Brand, FormMessages } from '../components/AuthLayout'
@@ -37,9 +37,9 @@ function ItemHeader() {
     </button>
     <nav id="item-navigation" className={`header-actions item-navigation${menuOpen ? ' is-open' : ''}`}
       aria-label="Main navigation" onClick={() => setMenuOpen(false)}>
-      <Link className="header-link" to="/listings">Browse</Link>
-      <Link className="header-link" to="/community-requests">Community needs</Link>
-      {status === 'authenticated' ? <><Link className="header-link" to="/listings/mine">My listings</Link><Link className="header-link notification-link" to="/borrowing">Requests{borrowingUnread > 0 && <span className="notification-dot" aria-label={`${borrowingUnread} unread borrowing updates`} />}</Link><Link className="header-link notification-link" to="/donations">Donations{donationsUnread > 0 && <span className="notification-dot" aria-label={`${donationsUnread} unread donation updates`} />}</Link><Link className="header-link notification-link" to="/exchanges">Exchanges{exchangesUnread > 0 && <span className="notification-dot" aria-label={`${exchangesUnread} unread exchange updates`} />}</Link><Link className="header-link notification-link" to="/messages">Messages{messagesUnread > 0 && <span className="notification-dot" aria-label={`${messagesUnread} unread messages`} />}</Link><Link className="header-link" to="/wishlist">Wishlist</Link></> : <Link className="header-link" to="/login">Log in</Link>}
+      <NavLink className="header-link" to="/listings" end>Browse</NavLink>
+      <NavLink className="header-link" to="/community-requests">Community needs</NavLink>
+      {status === 'authenticated' ? <><NavLink className="header-link" to="/listings/mine">My listings</NavLink><NavLink className="header-link notification-link" to="/borrowing">Requests{borrowingUnread > 0 && <span className="notification-dot" aria-label={`${borrowingUnread} unread borrowing updates`} />}</NavLink><NavLink className="header-link notification-link" to="/donations">Donations{donationsUnread > 0 && <span className="notification-dot" aria-label={`${donationsUnread} unread donation updates`} />}</NavLink><NavLink className="header-link notification-link" to="/exchanges">Exchanges{exchangesUnread > 0 && <span className="notification-dot" aria-label={`${exchangesUnread} unread exchange updates`} />}</NavLink><NavLink className="header-link notification-link" to="/messages">Messages{messagesUnread > 0 && <span className="notification-dot" aria-label={`${messagesUnread} unread messages`} />}</NavLink><NavLink className="header-link" to="/wishlist">Wishlist</NavLink></> : <NavLink className="header-link" to="/login">Log in</NavLink>}
     </nav>
   </header>
 }

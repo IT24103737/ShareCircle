@@ -36,3 +36,12 @@ Linked Neighbors and Passing Hands, are shown in `docs/brand-concepts.svg`.
 The landing page uses full-width soft shading. Forest retains its faint diagonal
 band. Slate + Sage uses a sparse botanical SVG illustration instead of the
 all-over diagonal grid; the illustration stays behind the page content.
+
+## Navigation and card scale
+
+The shared marketplace navigation marks the current section with an underline
+on desktop and a selected row in the phone menu. React Router supplies
+`aria-current="page"` for screen readers; reduced-motion settings remove the
+underline animation. Community needs use four columns on wide screens, while
+borrowing, donation, exchange, and conversation cards use three. All reduce to
+fewer columns as the screen narrows, keeping forms usable on phones.

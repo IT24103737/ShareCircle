@@ -2,9 +2,9 @@
 .community-filters .button { min-height: 45px; }
 .community-section { margin-top: 34px; }
 .community-section h2 { font-size: 25px; margin: 0 0 18px; }
-.community-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 18px; }
-.community-card { min-width: 0; padding: 22px; border: 1px solid var(--line); border-radius: 16px; background: linear-gradient(155deg, var(--card-highlight), var(--surface) 62%); box-shadow: 0 12px 30px #06140e35; overflow-wrap: anywhere; }
-.community-card h3 { font-size: 21px; margin: 15px 0 8px; }
+.community-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); align-items: start; gap: 17px; }
+.community-card { min-width: 0; padding: 17px; border: 1px solid var(--line); border-radius: 16px; background: linear-gradient(155deg, var(--card-highlight), var(--surface) 62%); box-shadow: 0 12px 30px #06140e35; overflow-wrap: anywhere; }
+.community-card h3 { font-size: 19px; margin: 12px 0 7px; }
 .community-card p { color: var(--muted); line-height: 1.5; white-space: pre-wrap; }
 .community-card-foot { display: flex; justify-content: space-between; flex-wrap: wrap; align-items: center; gap: 10px; border-top: 1px solid var(--line); margin-top: 18px; padding-top: 14px; font-size: 13px; }
 .community-card-foot span { display: inline-flex; align-items: center; gap: 5px; }
@@ -24,5 +24,6 @@
 .community-filters :is(input, select):focus-visible, .community-create :is(input, select, textarea):focus-visible, .community-offer :is(select, textarea):focus-visible { outline: 2px solid var(--mint); outline-offset: 2px; }
 .community-offer .text-link { justify-self: start; }
 .community-offer-actions { display: flex; flex-wrap: wrap; gap: 14px; margin-top: 16px; }
+@media (max-width: 1250px) { .community-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
 @media (max-width: 900px) { .community-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } .community-filters { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 @media (max-width: 620px) { .community-grid, .community-filters { grid-template-columns: 1fr; } }

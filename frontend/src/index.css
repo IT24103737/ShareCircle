@@ -73,6 +73,10 @@ a:focus-visible, button:focus-visible, input:focus-visible, select:focus-visible
 .header-actions { gap: clamp(11px, 1.6vw, 23px); }
 .header-link { color: var(--text); font-weight: 600; font-size: 14px; }
 .header-link:hover, .text-link:hover { color: var(--text); }
+.item-navigation .header-link { position: relative; padding-block: 10px; white-space: nowrap; }
+.item-navigation .header-link::after { content: ''; position: absolute; left: 0; right: 0; bottom: 2px; height: 2px; border-radius: 2px; background: var(--mint); transform: scaleX(0); transition: transform .2s ease; }
+.item-navigation .header-link:hover::after, .item-navigation .header-link[aria-current="page"]::after { transform: scaleX(1); }
+.item-navigation .header-link[aria-current="page"] { color: var(--mint); }
 .mobile-menu-toggle { display: none; }
 .button {
   justify-content: center;
@@ -183,6 +187,8 @@ a:focus-visible, button:focus-visible, input:focus-visible, select:focus-visible
   .item-navigation.is-open { display: grid; gap: 2px; }
   .item-navigation .header-link { display: flex; min-height: 44px; padding: 9px 12px; border-radius: 7px; }
   .item-navigation .header-link:hover, .item-navigation .header-link:focus-visible { background: var(--surface-raised); }
+  .item-navigation .header-link[aria-current="page"] { background: var(--surface-raised); }
+  .item-navigation .header-link::after { left: 12px; right: 12px; bottom: 4px; }
 }
 
 @media (max-width: 460px) {
@@ -208,4 +214,5 @@ a:focus-visible, button:focus-visible, input:focus-visible, select:focus-visible
 
 @media (prefers-reduced-motion: reduce) {
   .button { transition: none; }
+  .item-navigation .header-link::after { transition: none; }
 }

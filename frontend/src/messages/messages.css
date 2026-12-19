@@ -1,5 +1,5 @@
-.message-thread-list { display: grid; gap: 12px; margin-top: 22px; }
-.message-thread-card { display: flex; align-items: center; gap: 18px; padding: 18px; border: 1px solid var(--line); border-radius: 13px; background: linear-gradient(155deg, var(--card-highlight), var(--surface) 62%); color: var(--text); box-shadow: 0 12px 30px #06140e35; }
+.message-thread-list { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); align-items: start; gap: 14px; margin-top: 22px; }
+.message-thread-card { display: flex; align-items: center; min-width: 0; gap: 12px; padding: 15px; border: 1px solid var(--line); border-radius: 13px; background: linear-gradient(155deg, var(--card-highlight), var(--surface) 62%); color: var(--text); box-shadow: 0 12px 30px #06140e35; }
 .message-thread-card > span { display: grid; gap: 4px; flex: 1; min-width: 0; }
 .message-thread-card small, .message-thread-card > span > span { color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .message-conversation { display: grid; gap: 16px; max-width: 800px; margin-top: 22px; padding: 24px; border: 1px solid var(--line); border-radius: 14px; background: linear-gradient(155deg, var(--surface-raised), var(--surface) 62%); box-shadow: 0 12px 30px #06140e35; }
@@ -15,3 +15,5 @@
 .message-compose { display: grid; gap: 10px; }
 .message-compose textarea { width: 100%; padding: 12px; border: 1px solid var(--line); border-radius: 9px; background: var(--field-bg); color: var(--text); font: inherit; resize: vertical; }
 .message-compose button { justify-self: start; }
+@media (max-width: 1250px) { .message-thread-list { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 700px) { .message-thread-list { grid-template-columns: minmax(0, 1fr); } }
