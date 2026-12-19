@@ -17,8 +17,12 @@
 .listing-filters .button { min-height: 45px; padding-inline: 14px; }
 .listing-count { margin: 27px 0 16px; color: var(--muted); font-size: 14px; }
 .listing-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 19px; }
-.listing-card { height: 100%; min-width: 0; overflow: hidden; background: linear-gradient(155deg, #253a2d, var(--surface) 56%); border: 1px solid var(--line); border-radius: 16px; box-shadow: 0 12px 30px #06140e35; transition: border-color .18s ease, transform .18s ease; }
+.listing-card { position: relative; height: 100%; min-width: 0; overflow: hidden; background: linear-gradient(155deg, #253a2d, var(--surface) 56%); border: 1px solid var(--line); border-radius: 16px; box-shadow: 0 12px 30px #06140e35; transition: border-color .18s ease, transform .18s ease; }
 .listing-card:has(h2 a):hover, .listing-card:has(h2 a):focus-within { border-color: #718b79; transform: translateY(-2px); }
+.listing-card:has(h2 a) { cursor: pointer; }
+.listing-card h2 a::after { content: ''; position: absolute; inset: 0; z-index: 1; }
+.listing-card h2 a:focus-visible::after { outline: 2px solid var(--mint); outline-offset: -4px; border-radius: 16px; }
+.listing-member-link, .listing-owner-actions .text-link { position: relative; z-index: 2; }
 .owner-listing-entry { display: flex; flex-direction: column; min-width: 0; gap: 12px; }
 .my-listing-grid .listing-card { height: auto; flex: 1; }
 .my-listing-grid .archive-button, .my-listing-grid .listing-restoration-note { align-self: flex-start; margin: 0 0 4px; }
@@ -27,7 +31,7 @@
 .listing-card-mark { height: 180px; }
 .listing-card-mark img, .listing-detail-mark img { position: absolute; inset: 0; display: block; width: 100%; height: 100%; object-fit: cover; }
 .listing-detail-mark img { object-fit: contain; background: var(--field-bg); }
-.listing-card-body { position: relative; padding: 20px; }
+.listing-card-body { padding: 20px; }
 .listing-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; color: var(--muted); font-size: 13px; }
 .listing-pill { color: var(--mint); background: #34533c; padding: 5px 10px; border-radius: 99px; font-weight: 700; }
 .listing-loan-pill { color: #ffe0b2; background: #59422a; padding: 5px 10px; border-radius: 99px; font-weight: 700; }
