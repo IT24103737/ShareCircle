@@ -462,6 +462,16 @@ describe('ShareCircle browser authentication', () => {
 })
 
 describe('item discovery and listing management', () => {
+  it('opens and closes the compact marketplace navigation', async () => {
+    const user = open('/listings')
+    const toggle = screen.getByRole('button', { name: 'Open menu' })
+    expect(toggle).toHaveAttribute('aria-expanded', 'false')
+    await user.click(toggle)
+    expect(screen.getByRole('button', { name: 'Close menu' })).toHaveAttribute('aria-expanded', 'true')
+    await user.click(screen.getByRole('button', { name: 'Close menu' }))
+    expect(screen.getByRole('button', { name: 'Open menu' })).toHaveAttribute('aria-expanded', 'false')
+  })
+
   it('lets visitors search public listings and read item details', async () => {
     const user = open('/listings')
     expect(await screen.findByRole('heading', { name: 'Cordless drill' })).toBeInTheDocument()

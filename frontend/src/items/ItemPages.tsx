@@ -1,4 +1,4 @@
-import { ArrowLeft, ArrowRight, Heart, MapPin, PackageOpen, Plus } from 'lucide-react'
+import { ArrowLeft, ArrowRight, Heart, MapPin, Menu, PackageOpen, Plus, X } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import type { FormEvent, ReactNode } from 'react'
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
@@ -28,9 +28,15 @@ function label(value: string) {
 function ItemHeader() {
   const { status } = useAuth()
   const { borrowingUnread, donationsUnread, exchangesUnread, messagesUnread } = useNotifications()
+  const [menuOpen, setMenuOpen] = useState(false)
   return <header className="site-header">
     <Brand />
-    <nav className="header-actions" aria-label="Main navigation">
+    <button className="mobile-menu-toggle" type="button" aria-controls="item-navigation" aria-expanded={menuOpen}
+      aria-label={menuOpen ? 'Close menu' : 'Open menu'} onClick={() => setMenuOpen(value => !value)}>
+      {menuOpen ? <X size={20} aria-hidden="true" /> : <Menu size={20} aria-hidden="true" />}<span>Menu</span>
+    </button>
+    <nav id="item-navigation" className={`header-actions item-navigation${menuOpen ? ' is-open' : ''}`}
+      aria-label="Main navigation" onClick={() => setMenuOpen(false)}>
       <Link className="header-link" to="/listings">Browse</Link>
       <Link className="header-link" to="/community-requests">Community needs</Link>
       {status === 'authenticated' ? <><Link className="header-link" to="/listings/mine">My listings</Link><Link className="header-link notification-link" to="/borrowing">Requests{borrowingUnread > 0 && <span className="notification-dot" aria-label={`${borrowingUnread} unread borrowing updates`} />}</Link><Link className="header-link notification-link" to="/donations">Donations{donationsUnread > 0 && <span className="notification-dot" aria-label={`${donationsUnread} unread donation updates`} />}</Link><Link className="header-link notification-link" to="/exchanges">Exchanges{exchangesUnread > 0 && <span className="notification-dot" aria-label={`${exchangesUnread} unread exchange updates`} />}</Link><Link className="header-link notification-link" to="/messages">Messages{messagesUnread > 0 && <span className="notification-dot" aria-label={`${messagesUnread} unread messages`} />}</Link><Link className="header-link" to="/wishlist">Wishlist</Link></> : <Link className="header-link" to="/login">Log in</Link>}

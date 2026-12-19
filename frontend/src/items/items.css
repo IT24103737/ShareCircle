@@ -17,7 +17,8 @@
 .listing-filters .button { min-height: 45px; padding-inline: 14px; }
 .listing-count { margin: 27px 0 16px; color: var(--muted); font-size: 14px; }
 .listing-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 19px; }
-.listing-card { height: 100%; overflow: hidden; background: var(--surface); border: 1px solid var(--line); border-radius: 16px; }
+.listing-card { height: 100%; min-width: 0; overflow: hidden; background: var(--surface); border: 1px solid var(--line); border-radius: 16px; transition: border-color .18s ease, transform .18s ease; }
+.listing-card:has(h2 a):hover, .listing-card:has(h2 a):focus-within { border-color: #718b79; transform: translateY(-2px); }
 .owner-listing-entry { display: flex; flex-direction: column; min-width: 0; gap: 12px; }
 .my-listing-grid .listing-card { height: auto; flex: 1; }
 .my-listing-grid .archive-button, .my-listing-grid .listing-restoration-note { align-self: flex-start; margin: 0 0 4px; }
@@ -40,7 +41,7 @@
 .listing-empty svg { color: var(--mint); }
 .listing-empty h2 { color: #f2f5ef; font-size: 23px; margin: 13px 0 4px; }
 .listing-empty .text-link { margin-top: 16px; }
-.listing-pages { display: flex; align-items: center; justify-content: center; gap: 15px; margin-top: 30px; color: var(--muted); }
+.listing-pages { display: flex; align-items: center; justify-content: center; flex-wrap: wrap; gap: 12px; margin-top: 32px; color: var(--muted); }
 .listing-pages .button { min-height: 38px; padding: 7px 12px; }
 
 .listing-detail { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr); gap: clamp(28px, 5vw, 65px); margin-top: 28px; }
@@ -85,9 +86,11 @@
   .listing-filters { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .listing-grid, .listing-detail { grid-template-columns: minmax(0, 1fr); }
   .listing-detail-mark { min-height: 210px; }
-  .site-header .header-actions { flex-wrap: wrap; justify-content: end; }
 }
 @media (max-width: 450px) {
   .listing-filters, .listing-form-row { grid-template-columns: minmax(0, 1fr); }
   .listing-editor { padding: 18px; }
+  .listing-card-body { padding: 18px; }
+  .listing-facts div { grid-template-columns: 100px minmax(0, 1fr); }
 }
+@media (prefers-reduced-motion: reduce) { .listing-card { transition: none; } .listing-card:has(h2 a):hover, .listing-card:has(h2 a):focus-within { transform: none; } }

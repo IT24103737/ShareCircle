@@ -39,9 +39,10 @@ a:focus-visible, button:focus-visible, input:focus-visible {
 .brand { min-width: max-content; gap: 11px; font-size: 23px; font-weight: 700; letter-spacing: -.045em; }
 .brand > span > span { color: var(--mint); }
 .brand-mark { display: grid; place-items: center; width: 36px; height: 36px; border-radius: 11px; background: var(--mint); color: var(--dark); }
-.header-actions { gap: 23px; }
+.header-actions { gap: clamp(11px, 1.6vw, 23px); }
 .header-link { color: #dce6dd; font-weight: 600; font-size: 14px; }
 .header-link:hover, .text-link:hover { color: #e0f9e6; }
+.mobile-menu-toggle { display: none; }
 .button {
   justify-content: center;
   min-height: 47px;
@@ -136,6 +137,16 @@ a:focus-visible, button:focus-visible, input:focus-visible {
   .auth-photo { display: none; }
   .hero-photo { width: 100%; min-height: clamp(300px, 86vw, 500px); }
   .site-header { min-height: 74px; }
+}
+
+@media (max-width: 1050px) {
+  .site-header:has(.item-navigation) { position: relative; }
+  .mobile-menu-toggle { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 44px; padding: 8px 12px; border: 1px solid var(--line); border-radius: 9px; color: #f2f5ef; }
+  .mobile-menu-toggle:hover, .mobile-menu-toggle[aria-expanded="true"] { background: #23352a; border-color: #718b79; }
+  .item-navigation { display: none; position: absolute; top: calc(100% + 8px); right: 0; z-index: 10; width: min(300px, 100%); padding: 10px; border: 1px solid var(--line); border-radius: 13px; background: #1a2922; box-shadow: 0 18px 38px #07120dc9; }
+  .item-navigation.is-open { display: grid; gap: 2px; }
+  .item-navigation .header-link { display: flex; min-height: 44px; padding: 9px 12px; border-radius: 7px; }
+  .item-navigation .header-link:hover, .item-navigation .header-link:focus-visible { background: #294333; }
 }
 
 @media (max-width: 460px) {
