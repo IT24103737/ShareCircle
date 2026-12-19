@@ -30,5 +30,6 @@ Warm Ivory and Coastal Teal are no longer available. The design before this
 change is preserved by the Git tag `theme/forest-v1-2026-12-19`.
 
 The ShareCircle mark uses two sharing arrows around a leaf. The landing page
-uses full-width soft shading and a faint diagonal band in CSS. The background
-adapts to both appearances and does not require a background download.
+uses full-width soft shading. Forest has a faint diagonal band; Slate + Sage
+has a fine woven-line texture across the full page. Neither background requires
+an image download.

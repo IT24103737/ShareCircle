@@ -7,7 +7,8 @@
   --avatar-bg: #dcebe6; --pill-bg: #dbebe5; --pill-text: #315e59;
   --image-glow: #74a59a; --image-start: #4b7771; --image-end: #244e4b; --image-ink: #f3f8f4;
   --bubble-other: #e2eeea; --bubble-mine: #cfe5dd; --danger-link: #963f37; --placeholder: #5b7270;
-  --hero-halo: #e0ebe5; --hero-halo-secondary: #e3eeeb; --hero-band: #476d5e0a;
+  --hero-halo: #cfe7d9; --hero-halo-secondary: #d4e7e1; --hero-band: transparent;
+  --hero-weave: #53766638; --hero-weave-cross: #53766626;
 }
 
 .theme-preview { position: fixed; bottom: 18px; left: 18px; z-index: 100; font: 14px "Segoe UI", system-ui, sans-serif; }

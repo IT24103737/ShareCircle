@@ -35,11 +35,13 @@
   --hero-halo: #1d3c31;
   --hero-halo-secondary: #19332c;
   --hero-band: #bde5c00a;
+  --hero-weave: transparent;
+  --hero-weave-cross: transparent;
   --serif: Georgia, "Times New Roman", serif;
 }
 
 body { margin: 0; min-width: 290px; min-height: 100vh; background: radial-gradient(ellipse 70% 33% at 12% 0%, var(--glow-one) 0%, transparent 85%), radial-gradient(ellipse 55% 27% at 100% 15%, var(--glow-two) 0%, transparent 90%), var(--page-bg); }
-body:has(.home-page) { background: radial-gradient(ellipse 62% 76% at 0% 45%, var(--hero-halo), transparent 75%), radial-gradient(ellipse 50% 72% at 100% 10%, var(--hero-halo-secondary), transparent 82%), linear-gradient(124deg, transparent 0 58%, var(--hero-band) 58% 76%, transparent 76%), var(--page-bg); }
+body:has(.home-page) { background: repeating-linear-gradient(135deg, var(--hero-weave) 0 1px, transparent 1px 30px), repeating-linear-gradient(45deg, var(--hero-weave-cross) 0 1px, transparent 1px 30px), radial-gradient(ellipse 62% 76% at 0% 45%, var(--hero-halo), transparent 75%), radial-gradient(ellipse 50% 72% at 100% 10%, var(--hero-halo-secondary), transparent 82%), linear-gradient(124deg, transparent 0 58%, var(--hero-band) 58% 76%, transparent 76%), var(--page-bg); }
 ::selection { color: var(--dark); background: var(--mint); }
 button:not(:disabled) { cursor: pointer; }
 button:disabled { opacity: .6; }
