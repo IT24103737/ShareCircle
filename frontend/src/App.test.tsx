@@ -314,7 +314,7 @@ describe('ShareCircle browser authentication', () => {
     await user.click(screen.getByRole('link', { name: 'Contact us' }))
     expect(screen.getByRole('heading', { name: 'We would like to hear from you.' })).toBeInTheDocument()
     expect(screen.getByRole('link', { name: 'sharecircle.official@gmail.com' })).toHaveAttribute('href', 'mailto:sharecircle.official@gmail.com')
-    expect(screen.getByRole('link', { name: 'Report a technical issue' })).toHaveAttribute('rel', 'noopener noreferrer')
+    expect(screen.getByRole('link', { name: 'Report a technical issue' })).toHaveAttribute('href', 'https://mail.google.com/mail/?view=cm&fs=1&to=sharecircle.official%40gmail.com&su=ShareCircle%20technical%20issue')
   })
 
   it('groups personal destinations under the profile menu', async () => {

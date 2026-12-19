@@ -16,7 +16,7 @@ export function AboutPage() {
 
 export function ContactPage() {
   return <ItemShell>
-    <div className="items-heading"><div><p className="eyebrow">Contact us</p><h1>We would like to hear from you.</h1><p>Questions or feedback about ShareCircle? Email our support address. For technical issues, you can also use GitHub.</p></div></div>
-    <section className="info-card info-contact"><h2>Get in touch</h2><p>Email us at <a className="text-link" href="mailto:sharecircle.official@gmail.com">sharecircle.official@gmail.com</a>.</p><p>For technical issues, you can open a public GitHub report. Please do not include passwords, verification codes, or private contact details in a public report.</p><a className="button button-outline" href="https://github.com/IT24103737/ShareCircle/issues/new" target="_blank" rel="noopener noreferrer">Report a technical issue <ArrowRight size={17} aria-hidden="true" /></a></section>
+    <div className="items-heading"><div><p className="eyebrow">Contact us</p><h1>We would like to hear from you.</h1><p>Questions, feedback, or a technical issue with ShareCircle? Send us an email.</p></div></div>
+    <section className="info-card info-contact"><h2>Get in touch</h2><p>Email us at <a className="text-link" href="mailto:sharecircle.official@gmail.com">sharecircle.official@gmail.com</a>.</p><p>To report a technical issue in Gmail, describe what happened and include the page where you saw it. Please leave out passwords and verification codes.</p><a className="button button-outline" href="https://mail.google.com/mail/?view=cm&amp;fs=1&amp;to=sharecircle.official%40gmail.com&amp;su=ShareCircle%20technical%20issue" target="_blank" rel="noopener noreferrer">Report a technical issue <ArrowRight size={17} aria-hidden="true" /></a></section>
   </ItemShell>
 }
