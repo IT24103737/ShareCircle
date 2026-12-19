@@ -21,12 +21,14 @@ marketplace, community board, borrowing, messages, profiles, dashboards,
 notifications, and landing page share the new palette. Visual review of every
 authenticated flow is still part of the predeployment quality pass.
 
-## Comparing palettes locally
+## User appearance setting
 
-Run `npm run dev` in `frontend` and open `http://localhost:5173`. Select
-**Preview colors** in the bottom-left corner, then switch among Forest, Warm
-Ivory, Coastal Teal, and Slate + Sage. Browse the listing, community, and account
-pages with each palette. A page refresh resets the preview to Forest. The
-switcher appears only in the development build; it is not part of the production
-interface. The existing Forest design is also preserved by the Git tag
-`theme/forest-v1-2026-12-19`.
+Select **Appearance** in the bottom-left corner to switch between Forest (dark)
+and Slate + Sage (light). The selection is saved in that browser's local storage
+and applies across the public and signed-in pages. New browsers start in Forest.
+Warm Ivory and Coastal Teal are no longer available. The design before this
+change is preserved by the Git tag `theme/forest-v1-2026-12-19`.
+
+The ShareCircle mark uses two sharing arrows around a leaf. The landing page
+adds soft color halos, a dot pattern, and subtle circular outlines using CSS.
+These adapt to the selected appearance and do not require a background download.

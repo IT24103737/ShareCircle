@@ -15,7 +15,7 @@ export function HomePage() {
   const authenticated = status === 'authenticated'
 
   return (
-    <div className="page">
+    <div className="page home-page">
       <header className="site-header home-header">
         <Brand />
         <nav aria-label="Account" className="header-actions">
@@ -30,6 +30,7 @@ export function HomePage() {
       </header>
       <main className="hero-layout">
         <section className="hero-copy">
+          <span className="hero-kicker">A more generous way to live</span>
           <h1><span>Share more.</span><br /><em>Waste less.</em></h1>
           <p>Borrow, lend, donate, and exchange everyday things with people near you.</p>
           <Link className="button button-primary" to={authenticated ? '/dashboard' : '/register'}>

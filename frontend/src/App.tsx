@@ -53,7 +53,7 @@ export default function App() {
         </Route>
         <Route path="*" element={<NotFoundPage />} />
       </Routes>
-      {import.meta.env.DEV && <ThemePreview />}
+      <ThemePreview />
       </NotificationProvider>
     </AuthProvider>
   )
