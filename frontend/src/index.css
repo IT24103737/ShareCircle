@@ -32,13 +32,14 @@
   --bubble-mine: #3a5b43;
   --danger-link: #f2c2b6;
   --placeholder: #8c9d92;
-  --hero-halo: #285340;
-  --hero-halo-secondary: #1d3d35;
-  --hero-pattern: #bde5c01c;
+  --hero-halo: #1d3c31;
+  --hero-halo-secondary: #19332c;
+  --hero-band: #bde5c00a;
   --serif: Georgia, "Times New Roman", serif;
 }
 
 body { margin: 0; min-width: 290px; min-height: 100vh; background: radial-gradient(ellipse 70% 33% at 12% 0%, var(--glow-one) 0%, transparent 85%), radial-gradient(ellipse 55% 27% at 100% 15%, var(--glow-two) 0%, transparent 90%), var(--page-bg); }
+body:has(.home-page) { background: radial-gradient(ellipse 62% 76% at 0% 45%, var(--hero-halo), transparent 75%), radial-gradient(ellipse 50% 72% at 100% 10%, var(--hero-halo-secondary), transparent 82%), linear-gradient(124deg, transparent 0 58%, var(--hero-band) 58% 76%, transparent 76%), var(--page-bg); }
 ::selection { color: var(--dark); background: var(--mint); }
 button:not(:disabled) { cursor: pointer; }
 button:disabled { opacity: .6; }
@@ -93,9 +94,7 @@ a:focus-visible, button:focus-visible, input:focus-visible, select:focus-visible
   gap: clamp(34px, 6vw, 88px);
   padding-block: clamp(38px, 6vw, 82px);
 }
-.home-page { position: relative; min-height: 100vh; isolation: isolate; }
-.home-page::before { content: ''; position: absolute; inset: 0; z-index: -1; pointer-events: none; background: radial-gradient(ellipse 42% 55% at 3% 46%, var(--hero-halo) 0%, transparent 75%), radial-gradient(ellipse 42% 48% at 93% 24%, var(--hero-halo-secondary) 0%, transparent 78%), radial-gradient(circle, var(--hero-pattern) 1px, transparent 1.5px) 0 0 / 24px 24px; mask-image: linear-gradient(90deg, #000 0%, #0008 42%, #000 100%); }
-.home-page::after { content: ''; position: absolute; z-index: -1; width: min(48vw, 650px); aspect-ratio: 1; left: -19%; bottom: -24%; border: 1px solid var(--hero-pattern); border-radius: 50%; box-shadow: 0 0 0 65px var(--page-bg), 0 0 0 66px var(--hero-pattern), 0 0 0 135px var(--page-bg), 0 0 0 136px var(--hero-pattern); pointer-events: none; }
+.home-page { min-height: 100vh; }
 .hero-kicker { display: inline-flex; align-items: center; gap: 10px; margin: 0 0 20px; color: var(--warm); font-size: 12px; font-weight: 800; letter-spacing: .15em; text-transform: uppercase; }
 .hero-kicker::before { content: ''; width: 25px; height: 1px; background: currentColor; }
 .hero-copy { padding: 0 0 16px; }
