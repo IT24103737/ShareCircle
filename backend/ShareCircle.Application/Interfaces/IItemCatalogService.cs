@@ -10,6 +10,8 @@ public interface IItemCatalogService
 
     Task<ListingResponse?> GetPublicListingAsync(Guid id, CancellationToken cancellationToken);
 
+    Task<ListingHistory?> GetPublicHistoryAsync(Guid id, CancellationToken cancellationToken);
+
     Task<ListingPage> GetOwnerListingsAsync(Guid ownerId, ListingPageQuery query, CancellationToken cancellationToken);
 
     Task<ListingWriteResult> CreateAsync(Guid ownerId, ListingRequest request, CancellationToken cancellationToken);

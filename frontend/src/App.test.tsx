@@ -36,6 +36,7 @@ vi.mock('./items/api', () => ({
   getCategories: vi.fn(),
   getListings: vi.fn(),
   getListing: vi.fn(),
+  getListingHistory: vi.fn(),
   getMyListings: vi.fn(),
   createListing: vi.fn(),
   updateListing: vi.fn(),
@@ -179,6 +180,7 @@ beforeEach(() => {
   vi.mocked(communityApi.getMyCommunityOffers).mockResolvedValue([])
   vi.mocked(itemsApi.getListings).mockResolvedValue({ items: [listing], page: 1, pageSize: 20, totalCount: 1 })
   vi.mocked(itemsApi.getListing).mockResolvedValue(listing)
+  vi.mocked(itemsApi.getListingHistory).mockResolvedValue({ currentCondition: 'Good', events: [{ type: 'Listed', occurredAt: listing.createdAt }] })
   vi.mocked(itemsApi.getMyListings).mockResolvedValue({ items: [listing], page: 1, pageSize: 20, totalCount: 1 })
   vi.mocked(itemsApi.createListing).mockResolvedValue(listing)
   vi.mocked(itemsApi.getWishlist).mockResolvedValue({ items: [], page: 1, pageSize: 20, totalCount: 0 })

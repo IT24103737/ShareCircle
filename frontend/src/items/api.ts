@@ -36,6 +36,11 @@ export interface ListingPage {
   totalCount: number
 }
 
+export interface ListingHistory {
+  currentCondition: ItemCondition
+  events: { type: 'Listed' | 'Borrowed' | 'Returned'; occurredAt: string }[]
+}
+
 export interface ListingInput {
   categoryId: string
   title: string
@@ -62,6 +67,10 @@ export async function getListings(query: URLSearchParams) {
 
 export async function getListing(id: string) {
   return (await api.get<Listing>(`/listings/${encodeURIComponent(id)}`)).data
+}
+
+export async function getListingHistory(id: string) {
+  return (await api.get<ListingHistory>(`/listings/${encodeURIComponent(id)}/history`)).data
 }
 
 export async function getMyListings(token: string, page: number, pageSize = 20) {

@@ -50,6 +50,12 @@
 .listing-facts { margin: 28px 0; border-top: 1px solid var(--line); }
 .listing-facts div { display: grid; grid-template-columns: 130px 1fr; gap: 10px; padding: 15px 0; border-bottom: 1px solid var(--line); }
 .listing-facts dt { color: var(--muted); }
+.listing-history { margin-top: 34px; padding: 25px; border: 1px solid var(--line); border-radius: 16px; background: var(--surface); }
+.listing-history h2 { margin: 0 0 10px; font-size: 24px; }
+.listing-history p { color: var(--muted); line-height: 1.55; }
+.listing-history ol { margin: 20px 0 0; padding-left: 22px; }
+.listing-history li { padding: 7px 0; }
+.listing-history time { margin-left: 12px; color: var(--muted); }
 .listing-editor { display: grid; gap: 18px; max-width: 780px; padding: 27px; background: var(--surface); border: 1px solid var(--line); border-radius: 16px; }
 .listing-form-row { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
 .listing-editor small { color: var(--muted); font-size: 12px; line-height: 1.5; }

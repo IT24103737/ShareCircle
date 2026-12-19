@@ -28,6 +28,14 @@ public sealed class ListingsController(IItemCatalogService catalog) : Controller
     }
 
     [AllowAnonymous]
+    [HttpGet("{id:guid}/history")]
+    public async Task<ActionResult<ListingHistory>> GetHistory(Guid id, CancellationToken cancellationToken)
+    {
+        var history = await catalog.GetPublicHistoryAsync(id, cancellationToken);
+        return history is null ? NotFound() : Ok(history);
+    }
+
+    [AllowAnonymous]
     [HttpGet("{id:guid}/photo")]
     public async Task<IActionResult> GetPhoto(Guid id, CancellationToken cancellationToken)
     {

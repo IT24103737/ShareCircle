@@ -6,10 +6,10 @@ import { readAuthError } from '../auth/api'
 import { useAuth } from '../auth/session'
 import { Brand, FormMessages } from '../components/AuthLayout'
 import {
-  archiveListing, createListing, getCategories, getListing, getListings, getMyListings, getWishlist,
+  archiveListing, createListing, getCategories, getListing, getListingHistory, getListings, getMyListings, getWishlist,
   isWishlisted, listingPhotoUrl, removeFromWishlist, removeListingPhoto, restoreListing, saveToWishlist, updateListing, uploadListingPhoto,
 } from './api'
-import type { Category, ItemCondition, Listing, ListingInput, ListingPage, ListingType } from './api'
+import type { Category, ItemCondition, Listing, ListingHistory, ListingInput, ListingPage, ListingType } from './api'
 import { prepareListingPhoto } from './photo'
 import { createBorrowRequest } from '../borrowing/api'
 import { createDonationRequest } from '../donations/api'
@@ -138,6 +138,8 @@ export function ListingDetailPage() {
   const navigate = useNavigate()
   const { accessToken, profile, status } = useAuth()
   const [listing, setListing] = useState<Listing | null>(null)
+  const [history, setHistory] = useState<ListingHistory | null>(null)
+  const [historyError, setHistoryError] = useState(false)
   const [error, setError] = useState('')
   const [saved, setSaved] = useState<boolean | null>(null)
   const [saving, setSaving] = useState(false)
@@ -152,6 +154,15 @@ export function ListingDetailPage() {
     if (id) void getListing(id).then(
       (item) => { if (active) setListing(item) },
       () => { if (active) setError('This listing is unavailable.') },
+    )
+    return () => { active = false }
+  }, [id])
+
+  useEffect(() => {
+    let active = true
+    if (id) void getListingHistory(id).then(
+      (value) => { if (active) setHistory(value) },
+      () => { if (active) setHistoryError(true) },
     )
     return () => { active = false }
   }, [id])
@@ -289,6 +300,13 @@ export function ListingDetailPage() {
           </form>}
       </div>
     </article>}
+    {listing && <section className="listing-history" aria-labelledby="listing-history-heading">
+      <h2 id="listing-history-heading">Item history</h2>
+      <p>Current listed condition: {label(history?.currentCondition ?? listing.condition)}. This history records confirmed borrowing handovers and returns; it does not verify changes in condition.</p>
+      {historyError && <p>Item history could not be loaded.</p>}
+      {!historyError && !history && <p role="status">Loading item history…</p>}
+      {history && <ol>{history.events.map((event, index) => <li key={`${event.type}-${event.occurredAt}-${index}`}><strong>{event.type}</strong> <time dateTime={event.occurredAt}>{new Date(event.occurredAt).toLocaleDateString()}</time></li>)}</ol>}
+    </section>}
   </ItemShell>
 }
 

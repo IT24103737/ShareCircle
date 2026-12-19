@@ -87,6 +87,28 @@ internal sealed class ItemCatalogService(ApplicationDbContext context) : IItemCa
         return (await MarkOnLoanAsync([listing], cancellationToken))[0];
     }
 
+    public async Task<ListingHistory?> GetPublicHistoryAsync(Guid id, CancellationToken cancellationToken)
+    {
+        var listing = await PublicListings().Where(item => item.Id == id)
+            .Select(item => new { item.Condition, item.CreatedAt }).SingleOrDefaultAsync(cancellationToken);
+        if (listing is null) return null;
+
+        var transactions = await context.BorrowingTransactions.AsNoTracking()
+            .Where(item => item.ListingId == id && item.BorrowerReceiptConfirmedAt != null)
+            .OrderByDescending(item => item.BorrowerReceiptConfirmedAt).Take(50)
+            .Select(item => new { item.BorrowerReceiptConfirmedAt, item.ReturnedAt })
+            .ToListAsync(cancellationToken);
+        var events = new List<ListingHistoryEvent> { new("Listed", listing.CreatedAt) };
+        foreach (var transaction in transactions)
+        {
+            events.Add(new("Borrowed", transaction.BorrowerReceiptConfirmedAt!.Value));
+            if (transaction.ReturnedAt is { } returnedAt)
+                events.Add(new("Returned", returnedAt));
+        }
+        events.Sort((left, right) => right.OccurredAt.CompareTo(left.OccurredAt));
+        return new ListingHistory(listing.Condition, events);
+    }
+
     public async Task<ListingPage> GetOwnerListingsAsync(Guid ownerId, ListingPageQuery query, CancellationToken cancellationToken)
     {
         var page = await ReadPageAsync(context.ItemListings.AsNoTracking().Where(listing => listing.OwnerId == ownerId),

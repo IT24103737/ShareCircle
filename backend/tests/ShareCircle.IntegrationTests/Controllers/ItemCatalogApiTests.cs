@@ -731,6 +731,9 @@ public sealed class ItemCatalogApiTests : IClassFixture<DatabaseFixture>, IAsync
         var overlapping = await CreateBorrowAsync(stranger, listing.Id, start, start.AddDays(2));
         var path = $"/api/borrowing/{request.Id}";
 
+        var initialHistory = await _guest.GetFromJsonAsync<ListingHistory>($"{ListingsPath}/{listing.Id}/history");
+        Assert.Equal("Listed", Assert.Single(initialHistory!.Events).Type);
+
         using var approve = await owner.PostAsync($"{path}/approve", null);
         Assert.Equal(HttpStatusCode.OK, approve.StatusCode);
         Assert.Equal(BorrowingTransactionStatus.Reserved,
@@ -756,6 +759,9 @@ public sealed class ItemCatalogApiTests : IClassFixture<DatabaseFixture>, IAsync
         Assert.Equal(BorrowingTransactionStatus.Active,
             (await receipt.Content.ReadFromJsonAsync<BorrowRequestResponse>())!.TransactionStatus);
         var ownerListingsOnLoan = await owner.GetFromJsonAsync<ListingPage>($"{ListingsPath}/mine");
+        var activeHistory = await _guest.GetFromJsonAsync<ListingHistory>($"{ListingsPath}/{listing.Id}/history");
+        Assert.Contains(activeHistory!.Events, entry => entry.Type == "Borrowed");
+        Assert.DoesNotContain(activeHistory.Events, entry => entry.Type == "Returned");
         Assert.True(ownerListingsOnLoan!.Items.Single(item => item.Id == listing.Id).IsOnLoan);
         Assert.True((await _guest.GetFromJsonAsync<ListingResponse>($"{ListingsPath}/{listing.Id}"))!.IsOnLoan);
         Assert.DoesNotContain((await _guest.GetFromJsonAsync<ListingPage>($"{ListingsPath}?isAvailable=true"))!.Items,
@@ -778,6 +784,9 @@ public sealed class ItemCatalogApiTests : IClassFixture<DatabaseFixture>, IAsync
         Assert.Equal(HttpStatusCode.OK, finish.StatusCode);
         Assert.Equal(BorrowRequestStatus.Completed, completed!.Status);
         Assert.Equal(BorrowingTransactionStatus.Completed, completed.TransactionStatus);
+        var returnedHistory = await _guest.GetFromJsonAsync<ListingHistory>($"{ListingsPath}/{listing.Id}/history");
+        Assert.Equal(new[] { "Returned", "Borrowed", "Listed" },
+            returnedHistory!.Events.Select(entry => entry.Type).ToArray());
         Assert.False((await owner.GetFromJsonAsync<ListingPage>($"{ListingsPath}/mine"))!.Items
             .Single(item => item.Id == listing.Id).IsOnLoan);
         using var reopenedAfterReturn = await stranger.PostAsJsonAsync("/api/borrowing", new CreateBorrowRequest
