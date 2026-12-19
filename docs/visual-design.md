@@ -50,8 +50,8 @@ Marketplace pages now share a faint circular sharing watermark behind their
 content. It is decorative and does not affect controls. The header keeps Browse,
 Community needs, My listings, Requests, and Exchanges visible; a profile menu
 groups Dashboard, Edit profile, Donations, Messages, and Wishlist. About us and
-Contact us are public pages. Contact currently links to the project's GitHub
-issue form; add a dedicated public support address when one is available.
+Contact us are public pages. Contact shows the dedicated public support address
+and links to the project's GitHub issue form for technical reports.
 Conversation cards show the last message time, or the thread start time before
 anyone has sent a message. The landing page uses matching action buttons and a
 compact system sans-serif tagline.

@@ -16,7 +16,7 @@ export function AboutPage() {
 
 export function ContactPage() {
   return <ItemShell>
-    <div className="items-heading"><div><p className="eyebrow">Contact us</p><h1>We would like to hear from you.</h1><p>Questions, feedback, or an issue with ShareCircle? Get in touch through the project repository.</p></div></div>
-    <section className="info-card info-contact"><h2>Get in touch</h2><p>You can report a technical issue on GitHub. Please do not include passwords, verification codes, or private contact details in a public report.</p><a className="button button-outline" href="https://github.com/IT24103737/ShareCircle/issues/new" target="_blank" rel="noopener noreferrer">Report a technical issue <ArrowRight size={17} aria-hidden="true" /></a></section>
+    <div className="items-heading"><div><p className="eyebrow">Contact us</p><h1>We would like to hear from you.</h1><p>Questions or feedback about ShareCircle? Email our support address. For technical issues, you can also use GitHub.</p></div></div>
+    <section className="info-card info-contact"><h2>Get in touch</h2><p>Email us at <a className="text-link" href="mailto:sharecircle.official@gmail.com">sharecircle.official@gmail.com</a>.</p><p>For technical issues, you can open a public GitHub report. Please do not include passwords, verification codes, or private contact details in a public report.</p><a className="button button-outline" href="https://github.com/IT24103737/ShareCircle/issues/new" target="_blank" rel="noopener noreferrer">Report a technical issue <ArrowRight size={17} aria-hidden="true" /></a></section>
   </ItemShell>
 }

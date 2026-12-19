@@ -313,6 +313,7 @@ describe('ShareCircle browser authentication', () => {
     expect(screen.getByRole('heading', { name: 'Useful things deserve to be shared.' })).toBeInTheDocument()
     await user.click(screen.getByRole('link', { name: 'Contact us' }))
     expect(screen.getByRole('heading', { name: 'We would like to hear from you.' })).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'sharecircle.official@gmail.com' })).toHaveAttribute('href', 'mailto:sharecircle.official@gmail.com')
     expect(screen.getByRole('link', { name: 'Report a technical issue' })).toHaveAttribute('rel', 'noopener noreferrer')
   })
 
