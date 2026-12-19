@@ -13,6 +13,7 @@ import { ExchangesPage } from './exchanges/ExchangesPage'
 import { NotificationProvider } from './notifications/NotificationProvider'
 import { MessagesPage } from './messages/MessagesPage'
 import { CommunityRequestsPage } from './community/CommunityRequestsPage'
+import { ThemePreview } from './theme/ThemePreview'
 
 export default function App() {
   return (
@@ -52,6 +53,7 @@ export default function App() {
         </Route>
         <Route path="*" element={<NotFoundPage />} />
       </Routes>
+      {import.meta.env.DEV && <ThemePreview />}
       </NotificationProvider>
     </AuthProvider>
   )

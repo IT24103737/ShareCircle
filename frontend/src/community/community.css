@@ -3,7 +3,7 @@
 .community-section { margin-top: 34px; }
 .community-section h2 { font-size: 25px; margin: 0 0 18px; }
 .community-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 18px; }
-.community-card { min-width: 0; padding: 22px; border: 1px solid var(--line); border-radius: 16px; background: linear-gradient(155deg, #253a2d, var(--surface) 62%); box-shadow: 0 12px 30px #06140e35; overflow-wrap: anywhere; }
+.community-card { min-width: 0; padding: 22px; border: 1px solid var(--line); border-radius: 16px; background: linear-gradient(155deg, var(--card-highlight), var(--surface) 62%); box-shadow: 0 12px 30px #06140e35; overflow-wrap: anywhere; }
 .community-card h3 { font-size: 21px; margin: 15px 0 8px; }
 .community-card p { color: var(--muted); line-height: 1.5; white-space: pre-wrap; }
 .community-card-foot { display: flex; justify-content: space-between; flex-wrap: wrap; align-items: center; gap: 10px; border-top: 1px solid var(--line); margin-top: 18px; padding-top: 14px; font-size: 13px; }
@@ -20,7 +20,7 @@
 .community-offer .button { justify-self: start; }
 .community-filters input, .community-filters select, .community-create input, .community-create select, .community-create textarea, .community-offer select, .community-offer textarea { width: 100%; min-width: 0; min-height: 45px; padding: 10px 12px; background: var(--field-bg); border: 1px solid var(--line); border-radius: 8px; color: var(--text); font: inherit; }
 .community-create textarea, .community-offer textarea { min-height: 105px; line-height: 1.5; resize: vertical; }
-.community-filters input::placeholder, .community-create input::placeholder, .community-offer textarea::placeholder { color: #8c9d92; }
+.community-filters input::placeholder, .community-create input::placeholder, .community-offer textarea::placeholder { color: var(--placeholder); }
 .community-filters :is(input, select):focus-visible, .community-create :is(input, select, textarea):focus-visible, .community-offer :is(select, textarea):focus-visible { outline: 2px solid var(--mint); outline-offset: 2px; }
 .community-offer .text-link { justify-self: start; }
 .community-offer-actions { display: flex; flex-wrap: wrap; gap: 14px; margin-top: 16px; }

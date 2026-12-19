@@ -20,3 +20,13 @@ visible keyboard focus, and check layouts at desktop and phone widths. The
 marketplace, community board, borrowing, messages, profiles, dashboards,
 notifications, and landing page share the new palette. Visual review of every
 authenticated flow is still part of the predeployment quality pass.
+
+## Comparing palettes locally
+
+Run `npm run dev` in `frontend` and open `http://localhost:5173`. Select
+**Preview colors** in the bottom-left corner, then switch among Forest, Warm
+Ivory, Coastal Teal, and Slate + Sage. Browse the listing, community, and account
+pages with each palette. A page refresh resets the preview to Forest. The
+switcher appears only in the development build; it is not part of the production
+interface. The existing Forest design is also preserved by the Git tag
+`theme/forest-v1-2026-12-19`.

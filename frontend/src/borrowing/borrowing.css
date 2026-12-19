@@ -1,7 +1,7 @@
 .borrowing-section { margin-top: 38px; }
 .borrowing-section h2 { font-size: 25px; margin-bottom: 16px; }
 .borrowing-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
-.borrowing-card { padding: 21px; border: 1px solid var(--line); border-radius: 15px; background: linear-gradient(155deg, #253a2d, var(--surface) 62%); box-shadow: 0 12px 30px #06140e35; }
+.borrowing-card { padding: 21px; border: 1px solid var(--line); border-radius: 15px; background: linear-gradient(155deg, var(--card-highlight), var(--surface) 62%); box-shadow: 0 12px 30px #06140e35; }
 .borrowing-card-top { display: flex; justify-content: space-between; align-items: center; color: var(--mint); }
 .borrowing-card h3 { font-size: 20px; margin: 13px 0 6px; }
 .borrowing-card h3 a:hover { color: var(--mint); }

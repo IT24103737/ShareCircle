@@ -13,12 +13,12 @@
 .listing-filters .field label, .listing-editor .field label { font-size: 13px; }
 .listing-filters input, .listing-filters select, .listing-editor input, .listing-editor select, .listing-editor textarea { width: 100%; min-width: 0; min-height: 45px; padding: 10px 12px; background: var(--field-bg); border: 1px solid var(--line); border-radius: 8px; color: var(--text); font: inherit; }
 .listing-editor textarea { resize: vertical; line-height: 1.5; }
-.listing-filters input::placeholder, .listing-editor input::placeholder, .listing-editor textarea::placeholder { color: #8c9d92; }
+.listing-filters input::placeholder, .listing-editor input::placeholder, .listing-editor textarea::placeholder { color: var(--placeholder); }
 .listing-filters .button { min-height: 45px; padding-inline: 14px; }
 .listing-count { margin: 27px 0 16px; color: var(--muted); font-size: 14px; }
 .listing-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 19px; }
-.listing-card { position: relative; height: 100%; min-width: 0; overflow: hidden; background: linear-gradient(155deg, #253a2d, var(--surface) 56%); border: 1px solid var(--line); border-radius: 16px; box-shadow: 0 12px 30px #06140e35; transition: border-color .18s ease, transform .18s ease; }
-.listing-card:has(h2 a):hover, .listing-card:has(h2 a):focus-within { border-color: #718b79; transform: translateY(-2px); }
+.listing-card { position: relative; height: 100%; min-width: 0; overflow: hidden; background: linear-gradient(155deg, var(--card-highlight), var(--surface) 56%); border: 1px solid var(--line); border-radius: 16px; box-shadow: 0 12px 30px #06140e35; transition: border-color .18s ease, transform .18s ease; }
+.listing-card:has(h2 a):hover, .listing-card:has(h2 a):focus-within { border-color: var(--mint-strong); transform: translateY(-2px); }
 .listing-card:has(h2 a) { cursor: pointer; }
 .listing-card h2 a::after { content: ''; position: absolute; inset: 0; z-index: 1; }
 .listing-card h2 a:focus-visible::after { outline: 2px solid var(--mint); outline-offset: -4px; border-radius: 16px; }
@@ -27,13 +27,13 @@
 .my-listing-grid .listing-card { height: auto; flex: 1; }
 .my-listing-grid .archive-button, .my-listing-grid .listing-restoration-note { align-self: flex-start; margin: 0 0 4px; }
 .listing-availability-note { color: var(--muted); line-height: 1.5; margin: 0 0 18px; }
-.listing-card-mark, .listing-detail-mark { position: relative; display: grid; place-items: center; overflow: hidden; background: radial-gradient(circle at 27% 20%, #466b4c, transparent 55%), linear-gradient(140deg, #2a4834, #1a3028 74%); color: var(--mint); }
+.listing-card-mark, .listing-detail-mark { position: relative; display: grid; place-items: center; overflow: hidden; background: radial-gradient(circle at 27% 20%, var(--image-glow), transparent 55%), linear-gradient(140deg, var(--image-start), var(--image-end) 74%); color: var(--image-ink); }
 .listing-card-mark { height: 180px; }
 .listing-card-mark img, .listing-detail-mark img { position: absolute; inset: 0; display: block; width: 100%; height: 100%; object-fit: cover; }
 .listing-detail-mark img { object-fit: contain; background: var(--field-bg); }
 .listing-card-body { padding: 20px; }
 .listing-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; color: var(--muted); font-size: 13px; }
-.listing-pill { color: var(--mint); background: #34533c; padding: 5px 10px; border-radius: 99px; font-weight: 700; }
+.listing-pill { color: var(--pill-text); background: var(--pill-bg); padding: 5px 10px; border-radius: 99px; font-weight: 700; }
 .listing-loan-pill { color: #ffe0b2; background: #59422a; padding: 5px 10px; border-radius: 99px; font-weight: 700; }
 .listing-card h2 { font-size: 20px; margin: 14px 0 7px; line-height: 1.25; }
 .listing-card h2 a:hover { color: var(--mint); }
@@ -41,7 +41,7 @@
 .listing-card-foot { display: flex; justify-content: space-between; gap: 12px; border-top: 1px solid var(--line); margin-top: 18px; padding-top: 15px; color: var(--text); font-size: 13px; }
 .listing-card-foot span:first-child { display: inline-flex; align-items: center; gap: 4px; }
 .listing-owner-actions { display: flex; align-items: center; justify-content: space-between; gap: 12px; border-top: 1px solid var(--line); margin-top: 16px; padding-top: 14px; font-size: 13px; }
-.archive-button { color: #f2c2b6; text-decoration: underline; margin: 10px 4px 0; font-size: 13px; }
+.archive-button { color: var(--danger-link); text-decoration: underline; margin: 10px 4px 0; font-size: 13px; }
 .listing-empty { text-align: center; border: 1px dashed var(--line); border-radius: 16px; padding: 58px 22px; color: var(--muted); }
 .listing-empty svg { color: var(--mint); }
 .listing-empty h2 { color: var(--text); font-size: 23px; margin: 13px 0 4px; }
