@@ -96,7 +96,8 @@ internal sealed class ItemCatalogService(ApplicationDbContext context) : IItemCa
         var transactions = await context.BorrowingTransactions.AsNoTracking()
             .Where(item => item.ListingId == id && item.BorrowerReceiptConfirmedAt != null)
             .OrderByDescending(item => item.BorrowerReceiptConfirmedAt).Take(50)
-            .Select(item => new { item.BorrowerReceiptConfirmedAt, item.ReturnedAt })
+            .Select(item => new { item.BorrowerReceiptConfirmedAt, item.ReturnedAt,
+                item.ReturnCondition, item.ReturnConditionNote, item.ReturnConditionReportedAt })
             .ToListAsync(cancellationToken);
         var events = new List<ListingHistoryEvent> { new("Listed", listing.CreatedAt) };
         foreach (var transaction in transactions)
@@ -104,6 +105,9 @@ internal sealed class ItemCatalogService(ApplicationDbContext context) : IItemCa
             events.Add(new("Borrowed", transaction.BorrowerReceiptConfirmedAt!.Value));
             if (transaction.ReturnedAt is { } returnedAt)
                 events.Add(new("Returned", returnedAt));
+            if (transaction.ReturnConditionReportedAt is { } reportedAt)
+                events.Add(new("Owner condition report", reportedAt,
+                    transaction.ReturnCondition, transaction.ReturnConditionNote));
         }
         events.Sort((left, right) => right.OccurredAt.CompareTo(left.OccurredAt));
         return new ListingHistory(listing.Condition, events);

@@ -1,5 +1,6 @@
 import { ArrowRight, CalendarDays } from 'lucide-react'
 import { useEffect, useState } from 'react'
+import type { FormEvent } from 'react'
 import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom'
 import QRCode from 'qrcode'
 import { readAuthError } from '../auth/api'
@@ -7,8 +8,9 @@ import { useAuth } from '../auth/session'
 import { FormMessages } from '../components/AuthLayout'
 import { ItemShell, PageNav } from '../items/ItemPages'
 import { useNotifications } from '../notifications/session'
-import { changeBorrowRequest, getBorrowHandoverQr, getBorrowRequests, getBorrowReturnQr, redeemBorrowHandoverQr, redeemBorrowReturnQr } from './api'
+import { changeBorrowRequest, getBorrowHandoverQr, getBorrowRequests, getBorrowReturnQr, recordReturnCondition, redeemBorrowHandoverQr, redeemBorrowReturnQr } from './api'
 import type { BorrowAction, BorrowRequest, BorrowRequestPage } from './api'
+import type { ItemCondition } from '../items/api'
 import './borrowing.css'
 
 function pageFrom(value: string | null) {
@@ -61,6 +63,23 @@ export function BorrowingPage() {
     }
   }
 
+  async function reportCondition(id: string, condition: ItemCondition, note: string) {
+    if (!accessToken) return
+    setBusyId(id)
+    setError('')
+    try {
+      await recordReturnCondition(accessToken, id, condition, note)
+      const [sent, received] = await Promise.all([
+        getBorrowRequests(accessToken, 'outgoing', outgoingPage),
+        getBorrowRequests(accessToken, 'incoming', incomingPage),
+      ])
+      setOutgoing(sent)
+      setIncoming(received)
+    } catch (cause) {
+      setError(readAuthError(cause, 'Could not save the condition report.').messages.join(' '))
+    } finally { setBusyId(null) }
+  }
+
   function pageHref(direction: 'outgoing' | 'incoming', page: number) {
     const next = new URLSearchParams(searchParams)
     next.set(direction === 'outgoing' ? 'outgoingPage' : 'incomingPage', String(page))
@@ -72,7 +91,7 @@ export function BorrowingPage() {
       <h2>{title}</h2>
       {!page && <p role="status">Loading requests…</p>}
       {page && (page.items.length ? <div className="borrowing-grid">{page.items.map((item) =>
-        <RequestCard key={item.id} request={item} direction={direction} busy={busyId === item.id} act={act} />)}</div>
+        <RequestCard key={item.id} request={item} direction={direction} busy={busyId === item.id} act={act} reportCondition={reportCondition} />)}</div>
         : <p className="listing-empty">No {direction === 'outgoing' ? 'sent' : 'received'} requests yet.</p>)}
       {page && <PageNav current={page.page} total={page.totalCount} pageSize={page.pageSize}
         href={(next) => pageHref(direction, next)} />}
@@ -120,11 +139,12 @@ export function BorrowHandoverScanPage({ kind = 'handover' }: { kind?: 'handover
   </ItemShell>
 }
 
-function RequestCard({ request, direction, busy, act }: {
+function RequestCard({ request, direction, busy, act, reportCondition }: {
   request: BorrowRequest
   direction: 'outgoing' | 'incoming'
   busy: boolean
   act: (id: string, action: BorrowAction) => Promise<void>
+  reportCondition: (id: string, condition: ItemCondition, note: string) => Promise<void>
 }) {
   const { accessToken } = useAuth()
   const [qrImage, setQrImage] = useState('')
@@ -132,6 +152,13 @@ function RequestCard({ request, direction, busy, act }: {
   const [qrError, setQrError] = useState('')
   const [copyNotice, setCopyNotice] = useState('')
   const [qrExpires, setQrExpires] = useState('')
+
+  function submitCondition(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    const values = new FormData(event.currentTarget)
+    void reportCondition(request.id, String(values.get('condition')) as ItemCondition,
+      String(values.get('note') ?? '').trim())
+  }
 
   async function showQr(kind: 'handover' | 'return') {
     if (!accessToken) return
@@ -178,6 +205,15 @@ function RequestCard({ request, direction, busy, act }: {
         <button className="button button-primary" type="button" disabled={busy} onClick={() => { void act(request.id, 'return/confirm') }}>Confirm return</button>}
       {(request.status === 'Pending' || (request.status === 'Approved' && request.transactionStatus === 'Reserved')) && <button className="text-link" type="button" disabled={busy} onClick={() => { void act(request.id, 'cancel') }}>Cancel request</button>}
     </div>
+    {direction === 'incoming' && request.transactionStatus === 'Completed' && !request.returnConditionReported &&
+      <form className="return-condition-form" onSubmit={submitCondition}>
+        <h4>Report condition after return</h4>
+        <p>This owner reported assessment will appear publicly in the item's history.</p>
+        <label>Condition<select name="condition" required defaultValue="Good"><option value="New">New</option><option value="LikeNew">Like new</option><option value="Good">Good</option><option value="Fair">Fair</option><option value="Poor">Poor</option></select></label>
+        <label>Note (optional)<textarea name="note" maxLength={500} rows={3} placeholder="Describe any change in condition. Do not include personal details." /></label>
+        <button className="button button-outline" type="submit" disabled={busy}>Save condition report</button>
+      </form>}
+    {direction === 'incoming' && request.returnConditionReported && <p>Return condition recorded in the item history.</p>}
     {qrError && <p role="alert">{qrError}</p>}
     {qrImage && <div className="handover-qr"><img src={qrImage} alt="Borrowing QR code" /><p>{direction === 'outgoing' ? 'Owner' : 'Borrower'}: scan this code while signed in. Expires at {new Date(qrExpires).toLocaleTimeString()}.</p><button className="text-link" type="button" onClick={() => { void navigator.clipboard.writeText(qrLink).then(() => setCopyNotice('Link copied.'), () => setCopyNotice('Could not copy the link in this browser.')) }}>Copy scan link for local testing</button>{copyNotice && <p role="status">{copyNotice}</p>}</div>}
   </article>

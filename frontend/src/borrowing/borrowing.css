@@ -13,3 +13,8 @@
 .handover-qr img { display: block; max-width: 100%; width: 220px; height: 220px; }
 .handover-qr p { color: var(--muted); line-height: 1.5; }
 .borrow-scan-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 16px; margin-top: 18px; }
+.return-condition-form { display: grid; gap: 12px; margin-top: 18px; padding-top: 18px; border-top: 1px solid var(--line); }
+.return-condition-form h4 { margin: 0; font-size: 17px; }
+.return-condition-form label { display: grid; gap: 6px; }
+.return-condition-form select, .return-condition-form textarea { width: 100%; padding: 10px; color: #f2f5ef; background: #121b19; border: 1px solid var(--line); border-radius: 8px; }
+.return-condition-form .button { justify-self: start; }

@@ -784,9 +784,24 @@ public sealed class ItemCatalogApiTests : IClassFixture<DatabaseFixture>, IAsync
         Assert.Equal(HttpStatusCode.OK, finish.StatusCode);
         Assert.Equal(BorrowRequestStatus.Completed, completed!.Status);
         Assert.Equal(BorrowingTransactionStatus.Completed, completed.TransactionStatus);
+        using var wrongReporter = await borrower.PostAsJsonAsync($"{path}/return/condition",
+            new ReturnConditionInput { Condition = ItemCondition.Fair, Note = "A small scratch" });
+        Assert.Equal(HttpStatusCode.NotFound, wrongReporter.StatusCode);
+        using var invalidCondition = await owner.PostAsJsonAsync($"{path}/return/condition",
+            new ReturnConditionInput { Condition = (ItemCondition)99 });
+        Assert.Equal(HttpStatusCode.BadRequest, invalidCondition.StatusCode);
+        using var report = await owner.PostAsJsonAsync($"{path}/return/condition",
+            new ReturnConditionInput { Condition = ItemCondition.Fair, Note = "  A small scratch  " });
+        Assert.Equal(HttpStatusCode.OK, report.StatusCode);
+        Assert.True((await report.Content.ReadFromJsonAsync<BorrowRequestResponse>())!.ReturnConditionReported);
+        using var repeatReport = await owner.PostAsJsonAsync($"{path}/return/condition",
+            new ReturnConditionInput { Condition = ItemCondition.Good });
+        Assert.Equal(HttpStatusCode.Conflict, repeatReport.StatusCode);
         var returnedHistory = await _guest.GetFromJsonAsync<ListingHistory>($"{ListingsPath}/{listing.Id}/history");
-        Assert.Equal(new[] { "Returned", "Borrowed", "Listed" },
+        Assert.Equal(new[] { "Owner condition report", "Returned", "Borrowed", "Listed" },
             returnedHistory!.Events.Select(entry => entry.Type).ToArray());
+        Assert.Equal(ItemCondition.Fair, returnedHistory.Events[0].Condition);
+        Assert.Equal("A small scratch", returnedHistory.Events[0].Note);
         Assert.False((await owner.GetFromJsonAsync<ListingPage>($"{ListingsPath}/mine"))!.Items
             .Single(item => item.Id == listing.Id).IsOnLoan);
         using var reopenedAfterReturn = await stranger.PostAsJsonAsync("/api/borrowing", new CreateBorrowRequest

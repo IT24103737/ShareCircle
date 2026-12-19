@@ -1,4 +1,5 @@
 import axios from 'axios'
+import type { ItemCondition } from '../items/api'
 
 export type BorrowStatus = 'Pending' | 'Approved' | 'Declined' | 'Cancelled' | 'Completed'
 export type TransactionStatus = 'Reserved' | 'Active' | 'ReturnPending' | 'Completed' | 'Cancelled'
@@ -18,6 +19,7 @@ export interface BorrowRequest {
   transactionStatus: TransactionStatus | null
   ownerHandoverConfirmed: boolean
   borrowerReceiptConfirmed: boolean
+  returnConditionReported: boolean
 }
 
 export interface BorrowRequestPage {
@@ -49,6 +51,11 @@ export async function getBorrowRequests(token: string, direction: 'outgoing' | '
 
 export async function changeBorrowRequest(token: string, id: string, action: BorrowAction) {
   return (await api.post<BorrowRequest>(`/${encodeURIComponent(id)}/${action}`, undefined, { headers: bearer(token) })).data
+}
+
+export async function recordReturnCondition(token: string, id: string, condition: ItemCondition, note: string) {
+  return (await api.post<BorrowRequest>(`/${encodeURIComponent(id)}/return/condition`,
+    { condition, note }, { headers: bearer(token) })).data
 }
 
 export async function getBorrowHandoverQr(token: string, id: string) {

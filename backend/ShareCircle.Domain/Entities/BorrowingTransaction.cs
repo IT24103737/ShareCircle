@@ -19,6 +19,9 @@ public sealed class BorrowingTransaction
     public DateTimeOffset? BorrowerReceiptConfirmedAt { get; private set; }
     public DateTimeOffset? ReturnRequestedAt { get; private set; }
     public DateTimeOffset? ReturnedAt { get; private set; }
+    public ItemCondition? ReturnCondition { get; private set; }
+    public string? ReturnConditionNote { get; private set; }
+    public DateTimeOffset? ReturnConditionReportedAt { get; private set; }
 
     public static BorrowingTransaction Create(BorrowRequest request, DateTimeOffset now) => new()
     {
@@ -65,6 +68,17 @@ public sealed class BorrowingTransaction
         if (Status != BorrowingTransactionStatus.ReturnPending) return false;
         ReturnedAt = now;
         Status = BorrowingTransactionStatus.Completed;
+        UpdatedAt = now;
+        return true;
+    }
+
+    public bool ReportReturnCondition(ItemCondition condition, string? note, DateTimeOffset now)
+    {
+        if (Status != BorrowingTransactionStatus.Completed || ReturnConditionReportedAt is not null ||
+            !Enum.IsDefined(condition)) return false;
+        ReturnCondition = condition;
+        ReturnConditionNote = note;
+        ReturnConditionReportedAt = now;
         UpdatedAt = now;
         return true;
     }

@@ -305,7 +305,7 @@ export function ListingDetailPage() {
       <p>Current listed condition: {label(history?.currentCondition ?? listing.condition)}. This history records confirmed borrowing handovers and returns; it does not verify changes in condition.</p>
       {historyError && <p>Item history could not be loaded.</p>}
       {!historyError && !history && <p role="status">Loading item history…</p>}
-      {history && <ol>{history.events.map((event, index) => <li key={`${event.type}-${event.occurredAt}-${index}`}><strong>{event.type}</strong> <time dateTime={event.occurredAt}>{new Date(event.occurredAt).toLocaleDateString()}</time></li>)}</ol>}
+      {history && <ol>{history.events.map((event, index) => <li key={`${event.type}-${event.occurredAt}-${index}`}><strong>{event.type}</strong> <time dateTime={event.occurredAt}>{new Date(event.occurredAt).toLocaleDateString()}</time>{event.condition && <span> · {label(event.condition)}</span>}{event.note && <p>{event.note}</p>}</li>)}</ol>}
     </section>}
   </ItemShell>
 }

@@ -24,4 +24,7 @@ public interface IBorrowRequestService
     Task<BorrowWriteResult> RequestReturnAsync(Guid borrowerId, Guid requestId, CancellationToken cancellationToken);
 
     Task<BorrowWriteResult> ConfirmReturnAsync(Guid ownerId, Guid requestId, CancellationToken cancellationToken);
+
+    Task<BorrowWriteResult> ReportReturnConditionAsync(Guid ownerId, Guid requestId,
+        ReturnConditionInput input, CancellationToken cancellationToken);
 }

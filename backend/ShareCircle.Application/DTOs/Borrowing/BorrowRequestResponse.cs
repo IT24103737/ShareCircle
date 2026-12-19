@@ -18,7 +18,10 @@ public sealed record BorrowRequestResponse(
     [property: JsonConverter(typeof(JsonStringEnumConverter<BorrowingTransactionStatus>))]
     BorrowingTransactionStatus? TransactionStatus,
     bool OwnerHandoverConfirmed,
-    bool BorrowerReceiptConfirmed);
+    bool BorrowerReceiptConfirmed)
+{
+    public bool ReturnConditionReported { get; init; }
+}
 
 public sealed record BorrowRequestPage(
     IReadOnlyList<BorrowRequestResponse> Items,

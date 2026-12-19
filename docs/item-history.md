@@ -10,7 +10,12 @@ owner's handover confirmation alone does not count as a completed handover.
 The latest 50 confirmed borrowing transactions are included. The listing's
 creation event is also shown.
 
-This is the foundation for the Digital Condition Passport. It does **not** record
-condition changes, damage reports, or signed handover assessments yet. The
-condition label is the listing's current owner supplied value, not a verified
-historical condition.
+After a borrowing return is completed, the owner can submit one condition report
+with an optional note of up to 500 characters. This is an owner reported
+assessment and appears in the public timeline. It cannot be edited or replaced.
+It does not automatically change the listing's current condition.
+
+The passport does **not** include borrower verified condition assessments,
+damage disputes, photos of changes, or signed handover assessments yet. The
+listing's condition label is the current owner supplied value, not a verified
+historical condition. The report note is public, so do not enter personal details.

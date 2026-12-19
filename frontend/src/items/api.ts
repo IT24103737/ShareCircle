@@ -38,7 +38,7 @@ export interface ListingPage {
 
 export interface ListingHistory {
   currentCondition: ItemCondition
-  events: { type: 'Listed' | 'Borrowed' | 'Returned'; occurredAt: string }[]
+  events: { type: 'Listed' | 'Borrowed' | 'Returned' | 'Owner condition report'; occurredAt: string; condition?: ItemCondition | null; note?: string | null }[]
 }
 
 export interface ListingInput {
