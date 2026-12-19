@@ -24,7 +24,7 @@ public sealed class CommunityRequestQuery
 
 public sealed record CommunityRequestResponse(Guid Id, Guid RequesterId, string RequesterName,
     Guid CategoryId, string CategoryName, string Title, string Description, string City,
-    bool IsClosed, DateTimeOffset CreatedAt, DateTimeOffset UpdatedAt);
+    bool IsClosed, DateTimeOffset CreatedAt, DateTimeOffset UpdatedAt, bool IsModerated);
 public sealed record CommunityRequestPage(IReadOnlyList<CommunityRequestResponse> Items,
     int Page, int PageSize, int TotalCount);
 public enum CommunityRequestWriteStatus { Saved, Invalid, NotFound, Conflict }

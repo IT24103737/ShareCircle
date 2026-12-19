@@ -84,8 +84,8 @@ Subject to core application progress:
 
 - [x] Community Trust Score
 - [x] Sustainability dashboard
-- [ ] QR handover verification
-- [ ] Community Request Board
+- [x] QR handover and return verification
+- [x] Community Request Board with offers and admin moderation
 - [ ] Digital Condition Passport
 - [ ] Security review
 - [ ] Automated testing
@@ -95,7 +95,7 @@ Subject to core application progress:
 ## Day 7 - Deployment and Portfolio Preparation
 
 - [ ] Production Docker configuration
-- [ ] GitHub Actions CI pipeline
+- [x] GitHub Actions CI pipeline
 - [ ] Continuous deployment configuration
 - [ ] Frontend deployment
 - [ ] Backend deployment

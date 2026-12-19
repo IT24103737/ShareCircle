@@ -9,12 +9,15 @@
 a.dashboard-tile:hover, a.dashboard-tile:focus-visible { border-color: var(--mint); }
 .moderation-columns { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 24px; align-items: start; }
 .moderation-column { min-width: 0; }
+.moderation-community { grid-column: 1 / -1; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px 24px; }
+.moderation-community h3, .moderation-community nav { grid-column: 1 / -1; }
 .moderation-column h3 { margin: 0 0 14px; }
 .moderation-column .account-card { width: 100%; max-width: none; box-sizing: border-box; margin: 0 0 12px; overflow-wrap: anywhere; }
 .moderation-column .account-card form { display: grid; gap: 10px; margin-top: 14px; }
 .moderation-column .account-card input { display: block; width: 100%; box-sizing: border-box; margin-top: 6px; }
 .moderation-column nav { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin-top: 16px; }
 @media (max-width: 800px) { .moderation-columns { grid-template-columns: 1fr; } }
+@media (max-width: 800px) { .moderation-community { grid-template-columns: 1fr; } }
 .admin-statistic-detail { max-width: 760px; }
 .admin-statistic-list { display: grid; gap: 16px; margin-top: 22px; }
 .admin-statistic-list .account-card { width: 100%; box-sizing: border-box; margin: 0; }

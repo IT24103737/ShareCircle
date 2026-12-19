@@ -1221,6 +1221,49 @@ public sealed class ItemCatalogApiTests : IClassFixture<DatabaseFixture>, IAsync
     });
 
     [Fact]
+    public async Task Moderation_HidesCommunityRequestsFromGuestsAndOffers()
+    {
+        var (adminId, adminClient) = await SignInAsync();
+        var (_, requesterClient) = await SignInAsync();
+        var (_, offererClient) = await SignInAsync();
+        using var admin = adminClient;
+        using var requester = requesterClient;
+        using var offerer = offererClient;
+        using (var scope = _factory.Services.CreateScope())
+        {
+            var manager = scope.ServiceProvider.GetRequiredService<UserManager<ApplicationUser>>();
+            Assert.True((await manager.AddToRoleAsync((await manager.FindByIdAsync(adminId.ToString()))!, Roles.Admin)).Succeeded);
+        }
+        var categoryId = await CategoryAsync();
+        using var created = await requester.PostAsJsonAsync("/api/community-requests", new CommunityRequestInput
+        {
+            CategoryId = categoryId, Title = "Need an office chair",
+            Description = "A chair for a community meeting", City = "Colombo"
+        });
+        Assert.Equal(HttpStatusCode.Created, created.StatusCode);
+        var need = (await created.Content.ReadFromJsonAsync<CommunityRequestResponse>())!;
+        var listing = await CreateListingAsync(offerer, Request(categoryId, "Office chair"));
+        using var forbidden = await requester.PutAsJsonAsync($"/api/moderation/community-requests/{need.Id}",
+            new { restricted = true, reason = "Spam" });
+        Assert.Equal(HttpStatusCode.Forbidden, forbidden.StatusCode);
+        using var hidden = await admin.PutAsJsonAsync($"/api/moderation/community-requests/{need.Id}",
+            new { restricted = true, reason = "Review content" });
+        Assert.Equal(HttpStatusCode.NoContent, hidden.StatusCode);
+        var publicPage = await _guest.GetFromJsonAsync<CommunityRequestPage>("/api/community-requests");
+        Assert.DoesNotContain(publicPage!.Items, item => item.Id == need.Id);
+        var mine = await requester.GetFromJsonAsync<CommunityRequestPage>("/api/community-requests/mine");
+        Assert.True(Assert.Single(mine!.Items, item => item.Id == need.Id).IsModerated);
+        using var blockedOffer = await offerer.PostAsJsonAsync($"/api/community-requests/{need.Id}/offers",
+            new CommunityOfferInput { ListingId = listing.Id, Message = "I can offer this chair." });
+        Assert.Equal(HttpStatusCode.NotFound, blockedOffer.StatusCode);
+        using var restored = await admin.PutAsJsonAsync($"/api/moderation/community-requests/{need.Id}",
+            new { restricted = false, reason = "Review completed" });
+        Assert.Equal(HttpStatusCode.NoContent, restored.StatusCode);
+        publicPage = await _guest.GetFromJsonAsync<CommunityRequestPage>("/api/community-requests");
+        Assert.Contains(publicPage!.Items, item => item.Id == need.Id);
+    }
+
+    [Fact]
     public async Task Moderation_HidesListingsAndRevokesSuspendedMemberSessions()
     {
         var (adminId, admin) = await SignInAsync();

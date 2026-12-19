@@ -5,27 +5,30 @@ import { readAuthError } from '../auth/api'
 
 interface Member { id: string; displayName: string; isActive: boolean; isAdmin: boolean }
 interface Listing { id: string; title: string; isModerated: boolean; status: string }
+interface CommunityRequest { id: string; title: string; isModerated: boolean; isClosed: boolean }
 interface Page<T> { items: T[]; page: number; totalCount: number }
 
 export function ModerationPanel({ token }: { token: string }) {
   const [memberPage, setMemberPage] = useState(1)
   const [listingPage, setListingPage] = useState(1)
+  const [communityPage, setCommunityPage] = useState(1)
   const [revision, setRevision] = useState(0)
-  const [data, setData] = useState<{ token: string; memberPage: number; listingPage: number; members: Page<Member>; listings: Page<Listing> } | null>(null)
+  const [data, setData] = useState<{ token: string; memberPage: number; listingPage: number; communityPage: number; members: Page<Member>; listings: Page<Listing>; community: Page<CommunityRequest> } | null>(null)
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
-  const current = data?.token === token && data.memberPage === memberPage && data.listingPage === listingPage ? data : null
+  const current = data?.token === token && data.memberPage === memberPage && data.listingPage === listingPage && data.communityPage === communityPage ? data : null
   useEffect(() => {
     let active = true
     const config = { headers: { Authorization: `Bearer ${token}` }, timeout: 15000 }
     void Promise.all([
       axios.get<Page<Member>>('/api/moderation/members', { ...config, params: { page: memberPage } }),
       axios.get<Page<Listing>>('/api/moderation/listings', { ...config, params: { page: listingPage } }),
-    ]).then(([members, listings]) => {
-      if (active) setData({ token, memberPage, listingPage, members: members.data, listings: listings.data })
+      axios.get<Page<CommunityRequest>>('/api/moderation/community-requests', { ...config, params: { page: communityPage } }),
+    ]).then(([members, listings, community]) => {
+      if (active) setData({ token, memberPage, listingPage, communityPage, members: members.data, listings: listings.data, community: community.data })
     }, () => { if (active) setError('Moderation data could not be loaded.') })
     return () => { active = false }
-  }, [token, memberPage, listingPage, revision])
+  }, [token, memberPage, listingPage, communityPage, revision])
 
   async function submit(event: FormEvent<HTMLFormElement>, type: string, id: string, restricted: boolean) {
     event.preventDefault()
@@ -78,6 +81,21 @@ export function ModerationPanel({ token }: { token: string }) {
         <button className="button button-outline" disabled={busy || listingPage === 1} onClick={() => setListingPage(value => value - 1)}>Previous listings</button>
         <span> Page {listingPage} </span>
         <button className="button button-outline" disabled={busy || listingPage * 20 >= current.listings.totalCount} onClick={() => setListingPage(value => value + 1)}>Next listings</button>
+      </nav>
+      </section>
+      <section className="moderation-column moderation-community" aria-labelledby="moderation-community-heading">
+      <h3 id="moderation-community-heading">Community requests</h3>
+      {current.community.items.map(item => <article className="account-card" key={item.id}>
+        <strong>{item.title}</strong><p>{item.isClosed ? 'Closed' : 'Open'} · {item.isModerated ? 'Hidden by moderation' : 'Allowed'}</p>
+        <form onSubmit={event => void submit(event, 'community-requests', item.id, !item.isModerated)}>
+          <label>Moderation reason<input name="reason" minLength={3} maxLength={500} required /></label>
+          <button className="button button-outline" disabled={busy}>{item.isModerated ? 'Allow community request' : 'Hide community request'}</button>
+        </form>
+      </article>)}
+      <nav aria-label="Community request pages">
+        <button className="button button-outline" disabled={busy || communityPage === 1} onClick={() => setCommunityPage(value => value - 1)}>Previous requests</button>
+        <span> Page {communityPage} </span>
+        <button className="button button-outline" disabled={busy || communityPage * 20 >= current.community.totalCount} onClick={() => setCommunityPage(value => value + 1)}>Next requests</button>
       </nav>
       </section>
     </div>}

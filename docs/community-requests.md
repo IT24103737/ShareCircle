@@ -21,4 +21,4 @@ The `AddCommunityItemRequests` migration adds a separate table linked to the exi
 7. After both members agree in Messages, the requester opens the offered listing and sends the normal borrowing, donation, or exchange request. The owner approves it, and both complete the existing handover steps. A message alone does not reserve or transfer an item.
 8. Check that an item in **Your open offers** is absent from another need's item picker. Use **Withdraw offer** to release it if the offer is no longer valid.
 
-Moderation controls for community requests remain future work.
+Administrators can hide and restore community requests from the administration page with an audit reason. Hidden requests are removed from public discovery and cannot receive offers. The author can still see the request and its moderation status privately.

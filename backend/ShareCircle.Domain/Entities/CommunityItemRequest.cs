@@ -10,6 +10,7 @@ public sealed class CommunityItemRequest
     public string Description { get; set; } = string.Empty;
     public string City { get; set; } = string.Empty;
     public bool IsClosed { get; set; }
+    public bool IsModerated { get; set; }
     public DateTimeOffset CreatedAt { get; init; }
     public DateTimeOffset UpdatedAt { get; set; }
 }

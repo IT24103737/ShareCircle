@@ -10,6 +10,7 @@ export interface CommunityRequest {
   description: string
   city: string
   isClosed: boolean
+  isModerated?: boolean
   createdAt: string
   updatedAt: string
 }

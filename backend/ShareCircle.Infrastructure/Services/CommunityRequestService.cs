@@ -48,7 +48,7 @@ internal sealed class CommunityRequestService(ApplicationDbContext context, IMes
             .ToListAsync(cancellationToken);
         var itemRequest = request.SingleOrDefault();
         if (itemRequest is null) return new CommunityOfferResult(CommunityRequestWriteStatus.NotFound);
-        if (itemRequest.IsClosed || !await context.ItemCategories.AnyAsync(item =>
+        if (itemRequest.IsClosed || itemRequest.IsModerated || !await context.ItemCategories.AnyAsync(item =>
             item.Id == itemRequest.CategoryId && item.IsActive, cancellationToken) ||
             !await context.Users.AnyAsync(user => user.Id == itemRequest.RequesterId && user.IsActive &&
                 user.EmailConfirmed && user.PhoneNumberConfirmed, cancellationToken))
@@ -88,7 +88,7 @@ internal sealed class CommunityRequestService(ApplicationDbContext context, IMes
 
     public Task<CommunityRequestPage> BrowseAsync(CommunityRequestQuery query, CancellationToken cancellationToken)
     {
-        var items = context.CommunityItemRequests.AsNoTracking().Where(item => !item.IsClosed &&
+        var items = context.CommunityItemRequests.AsNoTracking().Where(item => !item.IsClosed && !item.IsModerated &&
             item.Category.IsActive && context.Users.Any(user => user.Id == item.RequesterId &&
                 user.IsActive && user.EmailConfirmed && user.PhoneNumberConfirmed));
         return ReadPageAsync(items, query, cancellationToken);
@@ -175,7 +175,7 @@ internal sealed class CommunityRequestService(ApplicationDbContext context, IMes
             context.Users.Where(user => user.Id == item.RequesterId)
                 .Select(user => user.PublicDisplayName).FirstOrDefault() ?? "ShareCircle member",
             item.CategoryId, item.Category.Name, item.Title, item.Description, item.City,
-            item.IsClosed, item.CreatedAt, item.UpdatedAt));
+            item.IsClosed, item.CreatedAt, item.UpdatedAt, item.IsModerated));
 
     private static string EscapeLike(string value) => value.Replace("\\", "\\\\")
         .Replace("%", "\\%").Replace("_", "\\_");

@@ -30,6 +30,33 @@ internal sealed class ModerationService(ApplicationDbContext context) : IModerat
         return new(items, page, count);
     }
 
+    public async Task<ModerationPage<ModerationCommunityRequest>> CommunityRequestsAsync(int page,
+        CancellationToken cancellationToken)
+    {
+        var count = await context.CommunityItemRequests.CountAsync(cancellationToken);
+        var items = await context.CommunityItemRequests.AsNoTracking()
+            .OrderByDescending(item => item.CreatedAt).ThenBy(item => item.Id)
+            .Skip((page - 1) * 20).Take(20)
+            .Select(item => new ModerationCommunityRequest(item.Id, item.Title, item.IsModerated, item.IsClosed))
+            .ToListAsync(cancellationToken);
+        return new(items, page, count);
+    }
+
+    public async Task<ModerationStatus> SetCommunityRequestAsync(Guid actorId, Guid id,
+        ModerationRequest request, CancellationToken cancellationToken)
+    {
+        var item = await context.CommunityItemRequests.SingleOrDefaultAsync(entry => entry.Id == id,
+            cancellationToken);
+        if (item is null) return ModerationStatus.NotFound;
+        if (item.IsModerated == request.Restricted) return ModerationStatus.Saved;
+        item.IsModerated = request.Restricted;
+        item.UpdatedAt = DateTimeOffset.UtcNow;
+        AddAudit(actorId, id, "CommunityRequest", request);
+        try { await context.SaveChangesAsync(cancellationToken); }
+        catch (DbUpdateConcurrencyException) { return ModerationStatus.Conflict; }
+        return ModerationStatus.Saved;
+    }
+
     public async Task<ModerationStatus> SetMemberAsync(Guid actorId, Guid id, ModerationRequest request,
         CancellationToken cancellationToken)
     {

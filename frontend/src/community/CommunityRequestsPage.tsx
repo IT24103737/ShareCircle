@@ -182,6 +182,7 @@ export function CommunityRequestsPage() {
     {status === 'authenticated' ? <section className="community-section" aria-labelledby="my-needs"><h2 id="my-needs">Your requests</h2>
       {mine && (mine.items.length ? <div className="community-grid">{mine.items.map(item => <article className="community-card" key={item.id}>
         <span className="listing-pill">{item.isClosed ? 'Closed' : 'Open'}</span><h3>{item.title}</h3><p>{item.description}</p>
+        {item.isModerated && <p>Hidden by moderation. Contact an administrator for review.</p>}
         <button className="text-link" type="button" disabled={busy} onClick={() => { void toggle(item) }}>{item.isClosed ? 'Reopen request' : 'Close request'}</button>
       </article>)}</div> : <p>You have not posted a request yet.</p>)}
       <form className="community-create" onSubmit={submit}><h3>Ask your community</h3><p>Describe the item you need. Share only your city, not your address or contact details.</p>

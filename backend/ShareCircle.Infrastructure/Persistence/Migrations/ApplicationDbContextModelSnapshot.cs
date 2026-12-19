@@ -298,6 +298,9 @@ namespace ShareCircle.Infrastructure.Persistence.Migrations
                     b.Property<bool>("IsClosed")
                         .HasColumnType("boolean");
 
+                    b.Property<bool>("IsModerated")
+                        .HasColumnType("boolean");
+
                     b.Property<Guid>("RequesterId")
                         .HasColumnType("uuid");
 
