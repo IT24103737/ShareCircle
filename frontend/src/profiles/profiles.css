@@ -1,10 +1,10 @@
 .listing-member-link { font-size: 13px; margin-top: 14px; }
-.public-profile-card { display: grid; grid-template-columns: 84px minmax(0, 1fr); gap: 24px; padding: 30px; margin: 26px 0 35px; border: 1px solid var(--line); border-radius: 17px; background: var(--surface); }
+.public-profile-card { display: grid; grid-template-columns: 84px minmax(0, 1fr); gap: 24px; padding: 30px; margin: 26px 0 35px; border: 1px solid var(--line); border-radius: 17px; background: linear-gradient(145deg, var(--surface-raised), var(--surface) 72%); box-shadow: 0 12px 36px #06140e33; }
 .public-profile-avatar { display: grid; place-items: center; width: 76px; height: 76px; border-radius: 18px; color: var(--mint); background: #2b4937; }
 .public-profile-card h1 { font: 400 clamp(40px, 5vw, 64px)/1.06 var(--serif); letter-spacing: -.05em; margin: 7px 0 10px; overflow-wrap: anywhere; }
 .public-profile-since { color: var(--muted); margin: 0 0 17px; }
 .public-profile-city { display: flex; align-items: center; gap: 6px; margin-bottom: 12px; }
-.public-profile-bio { color: #dce6dd; line-height: 1.6; white-space: pre-wrap; overflow-wrap: anywhere; max-width: 65ch; margin: 0 0 16px; }
+.public-profile-bio { color: var(--text); line-height: 1.6; white-space: pre-wrap; overflow-wrap: anywhere; max-width: 65ch; margin: 0 0 16px; }
 .trust-summary { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; margin: 20px 0 10px; }
 .trust-summary > div { display: flex; flex-direction: column; gap: 4px; padding: 14px; border: 1px solid var(--line); border-radius: 12px; }
 .trust-summary strong { color: var(--mint); font-size: 20px; }

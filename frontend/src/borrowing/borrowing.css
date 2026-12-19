@@ -1,7 +1,7 @@
 .borrowing-section { margin-top: 38px; }
 .borrowing-section h2 { font-size: 25px; margin-bottom: 16px; }
 .borrowing-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
-.borrowing-card { padding: 21px; border: 1px solid var(--line); border-radius: 15px; background: var(--surface); }
+.borrowing-card { padding: 21px; border: 1px solid var(--line); border-radius: 15px; background: linear-gradient(155deg, #253a2d, var(--surface) 62%); box-shadow: 0 12px 30px #06140e35; }
 .borrowing-card-top { display: flex; justify-content: space-between; align-items: center; color: var(--mint); }
 .borrowing-card h3 { font-size: 20px; margin: 13px 0 6px; }
 .borrowing-card h3 a:hover { color: var(--mint); }
@@ -16,5 +16,5 @@
 .return-condition-form { display: grid; gap: 12px; margin-top: 18px; padding-top: 18px; border-top: 1px solid var(--line); }
 .return-condition-form h4 { margin: 0; font-size: 17px; }
 .return-condition-form label { display: grid; gap: 6px; }
-.return-condition-form select, .return-condition-form textarea { width: 100%; padding: 10px; color: #f2f5ef; background: #121b19; border: 1px solid var(--line); border-radius: 8px; }
+.return-condition-form select, .return-condition-form textarea { width: 100%; padding: 10px; color: var(--text); background: var(--field-bg); border: 1px solid var(--line); border-radius: 8px; }
 .return-condition-form .button { justify-self: start; }

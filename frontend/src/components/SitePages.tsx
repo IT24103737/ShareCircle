@@ -16,7 +16,7 @@ export function HomePage() {
 
   return (
     <div className="page">
-      <header className="site-header">
+      <header className="site-header home-header">
         <Brand />
         <nav aria-label="Account" className="header-actions">
           <Link className="header-link" to="/listings">Browse items</Link>
