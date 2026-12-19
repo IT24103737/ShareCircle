@@ -29,7 +29,10 @@ and applies across the public and signed-in pages. New browsers start in Forest.
 Warm Ivory and Coastal Teal are no longer available. The design before this
 change is preserved by the Git tag `theme/forest-v1-2026-12-19`.
 
-The ShareCircle mark uses two sharing arrows around a leaf. The landing page
-uses full-width soft shading. Forest has a faint diagonal band; Slate + Sage
-has a fine woven-line texture across the full page. Neither background requires
-an image download.
+The current brand direction is **Sprout Circle**: an open circle flowing into a
+leaf, with a serif "Share" and a clean sans-serif "Circle". Two alternatives,
+Linked Neighbors and Passing Hands, are shown in `docs/brand-concepts.svg`.
+
+The landing page uses full-width soft shading. Forest retains its faint diagonal
+band. Slate + Sage uses a sparse botanical SVG illustration instead of the
+all-over diagonal grid; the illustration stays behind the page content.

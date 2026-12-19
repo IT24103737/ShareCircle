@@ -6,15 +6,12 @@ import { Link } from 'react-router-dom'
 export function Brand() {
   return (
     <Link className="brand" to="/" aria-label="ShareCircle home">
-      <span className="brand-mark"><svg viewBox="0 0 40 40" fill="none" aria-hidden="true">
-        <path d="M10 16a11 11 0 0 1 19-5l1.5 2" stroke="currentColor" strokeWidth="2.8" strokeLinecap="round" />
-        <path d="m31 8 .5 5.8-5.8-.5" stroke="currentColor" strokeWidth="2.8" strokeLinecap="round" strokeLinejoin="round" />
-        <path d="M30 24a11 11 0 0 1-19 5l-1.5-2" stroke="currentColor" strokeWidth="2.8" strokeLinecap="round" />
-        <path d="m9 32-.5-5.8 5.8.5" stroke="currentColor" strokeWidth="2.8" strokeLinecap="round" strokeLinejoin="round" />
-        <path d="M19 25c-2.3-3.1-2-6.4 1.1-9.1 1.6-1.4 3.8-2.3 5.9-2.7.1 2.2-.4 4.8-1.6 6.7C23 22 21.2 23.6 19 25Z" fill="currentColor" />
-        <path d="M16.4 27c1.1-3.2 3.6-5.5 6.9-7" stroke="var(--mint)" strokeWidth="1.6" strokeLinecap="round" />
+      <span className="brand-mark"><svg viewBox="0 0 48 48" fill="none" aria-hidden="true">
+        <path d="M33.8 13.3A15 15 0 1 0 38.2 28" stroke="currentColor" strokeWidth="3.6" strokeLinecap="round" />
+        <path d="M31.2 12.4c3.2-4.2 7.9-5.4 11.8-4.7-.2 5.7-2.7 10.2-7.4 11.7-2.4.8-5 .6-7.1-.4.1-2.5 1-4.7 2.7-6.6Z" fill="currentColor" />
+        <path d="M25.8 23.3c3.2-5.1 6.4-7.5 10.9-9.8" stroke="var(--brand-mark-bg)" strokeWidth="1.8" strokeLinecap="round" />
       </svg></span>
-      <span>Share<span>Circle</span></span>
+      <span className="brand-wordmark"><span className="brand-word-share">Share</span><span className="brand-word-circle">Circle</span></span>
     </Link>
   )
 }
