@@ -99,7 +99,7 @@ function AccountLayout() {
     }
   }
 
-  return <div className="page">
+  return <div className="page account-page">
     <header className="site-header">
       <Brand />
       <button className="button button-outline" type="button" onClick={logout} disabled={busy}>
