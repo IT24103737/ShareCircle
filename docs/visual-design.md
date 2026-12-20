@@ -47,9 +47,9 @@ borrowing, donation, exchange, and conversation cards use three. All reduce to
 fewer columns as the screen narrows, keeping forms usable on phones.
 
 Marketplace pages now share a faint circular sharing watermark behind their
-content. Dashboard and administration pages use the same motif at two positions
-so the larger page background has visual detail in both themes. It is decorative
-and does not affect controls. The header keeps Browse,
+content. Dashboard and administration pages use the landing page's botanical
+line drawing with soft green shading behind the open side of the page. It is
+decorative and does not affect controls. The header keeps Browse,
 Community needs, My listings, Requests, and Exchanges visible; a profile menu
 groups Dashboard, Edit profile, Donations, Messages, and Wishlist. About us and
 Contact us are public pages. Contact shows the dedicated public support address

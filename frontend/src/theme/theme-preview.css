@@ -9,7 +9,7 @@
   --bubble-other: #e2eeea; --bubble-mine: #cfe5dd; --danger-link: #963f37; --placeholder: #5b7270;
   --hero-halo: #e0ede6; --hero-halo-secondary: #e9f0ed; --hero-band: transparent;
   --brand-mark-bg: #315e59; --brand-mark-ink: #f4f8f5;
-  --account-watermark-opacity: .16;
+  --account-botanical-opacity: 1;
 }
 
 :root[data-theme="slate"] body:has(.home-page) {
