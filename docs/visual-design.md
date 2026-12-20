@@ -33,9 +33,9 @@ The current brand direction is **Sprout Circle**: an open circle flowing into a
 leaf, with a serif "Share" and a clean sans-serif "Circle". Two alternatives,
 Linked Neighbors and Passing Hands, are shown in `docs/brand-concepts.svg`.
 
-The landing page uses full-width soft shading. Forest retains its faint diagonal
-band. Slate + Sage uses a sparse botanical SVG illustration instead of the
-all-over diagonal grid; the illustration stays behind the page content.
+The landing page uses full-width soft shading and a sparse illustration of
+connected item tiles. The previous botanical version is preserved in Git as
+`design/botanical-market-v1`.
 
 ## Navigation and card scale
 
@@ -46,10 +46,10 @@ underline animation. Community needs use four columns on wide screens, while
 borrowing, donation, exchange, and conversation cards use three. All reduce to
 fewer columns as the screen narrows, keeping forms usable on phones.
 
-Marketplace pages use a visible botanical line drawing at the page edges over
+Marketplace pages use connected paths and item tiles at the page edges over
 a diagonal shade from one corner to the other. The colors are tuned for Forest
-and Slate + Sage. Dashboard and administration pages use the landing page's
-botanical line drawing with soft green shading behind the open side. It is
+and Slate + Sage. Dashboard and administration pages use the same illustration
+with soft green shading behind the open side. It is
 decorative and does not affect controls. The header keeps Browse,
 Community needs, My listings, Requests, and Exchanges visible; a profile menu
 groups Dashboard, Edit profile, Donations, Messages, and Wishlist. About us and
