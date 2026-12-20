@@ -1,5 +1,14 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 720" fill="none">
-  <g stroke="#b4dfc5" stroke-linecap="round" stroke-linejoin="round" opacity=".42">
+  <defs>
+    <linearGradient id="edge-fade" x1="0" y1="0" x2="640" y2="0" gradientUnits="userSpaceOnUse">
+      <stop stop-color="white" stop-opacity="0"/>
+      <stop offset=".28" stop-color="white"/>
+      <stop offset=".72" stop-color="white"/>
+      <stop offset="1" stop-color="white" stop-opacity="0"/>
+    </linearGradient>
+    <mask id="soft-edge" x="0" y="0" width="640" height="720" maskUnits="userSpaceOnUse" style="mask-type:alpha"><path fill="url(#edge-fade)" d="M0 0h640v720H0z"/></mask>
+  </defs>
+  <g mask="url(#soft-edge)" stroke="#b4dfc5" stroke-linecap="round" stroke-linejoin="round" opacity=".42">
     <path d="M-30 598C98 572 114 479 220 456s159-67 172-161 88-157 282-174M-34 690c148-53 181-150 289-155s166-66 174-170 89-161 244-166M-32 500c103-28 153-112 259-130s136-73 151-164S493 68 654 48" stroke-width="2.5"/>
     <path d="M93 532h50m157-111h46m158-169h52M160 608h42m264-268h40" stroke-width="1.5" stroke-dasharray="4 8"/>
     <g stroke-width="2.5">
