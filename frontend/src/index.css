@@ -38,15 +38,15 @@
   --brand-mark-bg: #c0edca;
   --brand-mark-ink: #102018;
   --account-botanical-opacity: .65;
-  --market-shade-start: #203b2f;
-  --market-shade-end: #142c29;
+  --market-shade-start: #244636;
+  --market-shade-end: #17352f;
   --serif: Georgia, "Times New Roman", serif;
 }
 
 body { margin: 0; min-width: 290px; min-height: 100vh; background: radial-gradient(ellipse 70% 33% at 12% 0%, var(--glow-one) 0%, transparent 85%), radial-gradient(ellipse 55% 27% at 100% 15%, var(--glow-two) 0%, transparent 90%), var(--page-bg); }
 body:has(.home-page) { background: radial-gradient(ellipse 62% 76% at 0% 45%, var(--hero-halo), transparent 75%), radial-gradient(ellipse 50% 72% at 100% 10%, var(--hero-halo-secondary), transparent 82%), linear-gradient(124deg, transparent 0 58%, var(--hero-band) 58% 76%, transparent 76%), var(--page-bg); }
 body:has(.account-page) { background: radial-gradient(ellipse 46% 42% at 94% 32%, var(--hero-halo), transparent 82%), radial-gradient(ellipse 40% 35% at 4% 85%, var(--hero-halo-secondary), transparent 85%), var(--page-bg); }
-body:has(.items-layout) { background: linear-gradient(135deg, var(--market-shade-start) 0%, var(--page-bg) 52%, var(--market-shade-end) 100%); background-attachment: fixed; }
+body:has(.items-layout) { background: url('/botanical-pattern.svg') right -90px top 145px / clamp(390px, 34vw, 560px) auto no-repeat, url('/botanical-pattern.svg') left -225px bottom -230px / 420px auto no-repeat, linear-gradient(135deg, var(--market-shade-start) 0%, var(--page-bg) 52%, var(--market-shade-end) 100%); background-attachment: fixed; }
 ::selection { color: var(--dark); background: var(--mint); }
 button:not(:disabled) { cursor: pointer; }
 button:disabled { opacity: .6; }

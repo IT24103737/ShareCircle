@@ -10,7 +10,7 @@
   --hero-halo: #e0ede6; --hero-halo-secondary: #e9f0ed; --hero-band: transparent;
   --brand-mark-bg: #315e59; --brand-mark-ink: #f4f8f5;
   --account-botanical-opacity: 1;
-  --market-shade-start: #deede6; --market-shade-end: #dde9e7;
+  --market-shade-start: #d6eadc; --market-shade-end: #d8e8e5;
 }
 
 :root[data-theme="slate"] body:has(.home-page) {

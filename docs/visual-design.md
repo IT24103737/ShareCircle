@@ -46,10 +46,10 @@ underline animation. Community needs use four columns on wide screens, while
 borrowing, donation, exchange, and conversation cards use three. All reduce to
 fewer columns as the screen narrows, keeping forms usable on phones.
 
-Marketplace pages use a smooth diagonal shade from one corner to the other,
-with colors tuned for Forest and Slate + Sage. Dashboard and administration
-pages use the landing page's botanical
-line drawing with soft green shading behind the open side of the page. It is
+Marketplace pages use a visible botanical line drawing at the page edges over
+a diagonal shade from one corner to the other. The colors are tuned for Forest
+and Slate + Sage. Dashboard and administration pages use the landing page's
+botanical line drawing with soft green shading behind the open side. It is
 decorative and does not affect controls. The header keeps Browse,
 Community needs, My listings, Requests, and Exchanges visible; a profile menu
 groups Dashboard, Edit profile, Donations, Messages, and Wishlist. About us and
