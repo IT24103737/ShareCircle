@@ -38,7 +38,6 @@
   --brand-mark-bg: #c0edca;
   --brand-mark-ink: #102018;
   --sharing-pattern: url('/sharing-paths-dark.svg');
-  --hero-ribbon: url('/sharing-ribbon-dark.svg');
   --account-pattern-opacity: .75;
   --market-shade-start: #244636;
   --market-shade-end: #17352f;
@@ -116,7 +115,7 @@ a:focus-visible, button:focus-visible, input:focus-visible, select:focus-visible
   padding-block: clamp(38px, 6vw, 82px);
 }
 .home-page { min-height: 100vh; position: relative; isolation: isolate; }
-.home-page::before { content: ''; position: absolute; top: 110px; left: 0; right: 0; height: 115px; z-index: -1; pointer-events: none; background: var(--hero-ribbon) center / 100% 100% no-repeat; }
+.home-page::before { content: ''; position: absolute; top: clamp(150px, 12vw, 225px); right: calc(50% - 50vw); width: clamp(430px, 36vw, 610px); aspect-ratio: 640 / 720; z-index: -1; pointer-events: none; background: var(--sharing-pattern) center / contain no-repeat; transform: scaleX(-1); -webkit-mask-image: linear-gradient(to left, #000 0 43%, transparent 94%); mask-image: linear-gradient(to left, #000 0 43%, transparent 94%); }
 .hero-kicker { display: inline-flex; align-items: center; gap: 10px; margin: 0 0 20px; color: var(--warm); font-size: 12px; font-weight: 800; letter-spacing: .15em; text-transform: uppercase; }
 .hero-kicker::before { content: ''; width: 25px; height: 1px; background: currentColor; }
 .hero-copy { padding: 0 0 16px; }
