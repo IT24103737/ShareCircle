@@ -20,6 +20,7 @@ export interface BorrowRequest {
   ownerHandoverConfirmed: boolean
   borrowerReceiptConfirmed: boolean
   returnConditionReported: boolean
+  borrowerReturnConditionReported: boolean
 }
 
 export interface BorrowRequestPage {
@@ -64,8 +65,8 @@ export async function changeBorrowRequest(token: string, id: string, action: Bor
   return (await api.post<BorrowRequest>(`/${encodeURIComponent(id)}/${action}`, undefined, { headers: bearer(token) })).data
 }
 
-export async function recordReturnCondition(token: string, id: string, condition: ItemCondition, note: string) {
-  return (await api.post<BorrowRequest>(`/${encodeURIComponent(id)}/return/condition`,
+export async function recordReturnCondition(token: string, id: string, condition: ItemCondition, note: string, role: 'owner' | 'borrower' = 'owner') {
+  return (await api.post<BorrowRequest>(`/${encodeURIComponent(id)}/return/condition${role === 'borrower' ? '/borrower' : ''}`,
     { condition, note }, { headers: bearer(token) })).data
 }
 

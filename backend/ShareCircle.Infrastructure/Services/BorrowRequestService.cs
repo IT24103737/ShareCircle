@@ -19,7 +19,8 @@ internal sealed class BorrowRequestService(ApplicationDbContext context) : IBorr
         request.Transaction == null ? null : request.Transaction.Status,
         request.Transaction != null && request.Transaction.OwnerHandoverConfirmedAt != null,
         request.Transaction != null && request.Transaction.BorrowerReceiptConfirmedAt != null)
-        { ReturnConditionReported = request.Transaction != null && request.Transaction.ReturnConditionReportedAt != null };
+        { ReturnConditionReported = request.Transaction != null && request.Transaction.ReturnConditionReportedAt != null,
+          BorrowerReturnConditionReported = request.Transaction != null && request.Transaction.BorrowerReturnConditionReportedAt != null };
 
     private static readonly Func<BorrowRequest, BorrowRequestResponse> Map = Project.Compile();
 
@@ -184,6 +185,23 @@ internal sealed class BorrowRequestService(ApplicationDbContext context) : IBorr
                 cancellationToken);
         if (request is null) return new BorrowWriteResult(BorrowWriteStatus.NotFound);
         if (request.Transaction is null || !request.Transaction.ReportReturnCondition(input.Condition,
+                string.IsNullOrWhiteSpace(input.Note) ? null : input.Note.Trim(), DateTimeOffset.UtcNow))
+            return new BorrowWriteResult(BorrowWriteStatus.Conflict);
+        return await TrySaveAsync(cancellationToken)
+            ? new BorrowWriteResult(BorrowWriteStatus.Saved, Map(request))
+            : new BorrowWriteResult(BorrowWriteStatus.Conflict);
+    }
+
+    public async Task<BorrowWriteResult> ReportBorrowerReturnConditionAsync(Guid borrowerId, Guid requestId,
+        ReturnConditionInput input, CancellationToken cancellationToken)
+    {
+        if (!Enum.IsDefined(input.Condition) || input.Note?.Trim().Length > 500)
+            return new BorrowWriteResult(BorrowWriteStatus.Invalid);
+        var request = await context.BorrowRequests.Include(item => item.Listing).Include(item => item.Transaction)
+            .SingleOrDefaultAsync(item => item.Id == requestId && item.BorrowerId == borrowerId,
+                cancellationToken);
+        if (request is null) return new BorrowWriteResult(BorrowWriteStatus.NotFound);
+        if (request.Transaction is null || !request.Transaction.ReportBorrowerReturnCondition(input.Condition,
                 string.IsNullOrWhiteSpace(input.Note) ? null : input.Note.Trim(), DateTimeOffset.UtcNow))
             return new BorrowWriteResult(BorrowWriteStatus.Conflict);
         return await TrySaveAsync(cancellationToken)

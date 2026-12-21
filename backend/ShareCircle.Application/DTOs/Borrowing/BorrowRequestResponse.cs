@@ -21,6 +21,7 @@ public sealed record BorrowRequestResponse(
     bool BorrowerReceiptConfirmed)
 {
     public bool ReturnConditionReported { get; init; }
+    public bool BorrowerReturnConditionReported { get; init; }
 }
 
 public sealed record BorrowRequestPage(

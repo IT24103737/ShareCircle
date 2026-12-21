@@ -92,6 +92,11 @@ public sealed class BorrowingController(IBorrowRequestService borrowing, IBorrow
         [FromBody] ReturnConditionInput input, CancellationToken cancellationToken) =>
         Apply(() => borrowing.ReportReturnConditionAsync(UserId, id, input, cancellationToken));
 
+    [HttpPost("{id:guid}/return/condition/borrower")]
+    public Task<ActionResult<BorrowRequestResponse>> ReportBorrowerReturnCondition(Guid id,
+        [FromBody] ReturnConditionInput input, CancellationToken cancellationToken) =>
+        Apply(() => borrowing.ReportBorrowerReturnConditionAsync(UserId, id, input, cancellationToken));
+
     [HttpGet("{id:guid}/return/qr")]
     public async Task<ActionResult<BorrowHandoverQr>> ReturnQr(Guid id, CancellationToken cancellationToken)
     {

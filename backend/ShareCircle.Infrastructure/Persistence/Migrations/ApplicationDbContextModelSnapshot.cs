@@ -220,6 +220,17 @@ namespace ShareCircle.Infrastructure.Persistence.Migrations
                     b.Property<DateTimeOffset?>("BorrowerReceiptConfirmedAt")
                         .HasColumnType("timestamp with time zone");
 
+                    b.Property<string>("BorrowerReturnCondition")
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)");
+
+                    b.Property<string>("BorrowerReturnConditionNote")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)");
+
+                    b.Property<DateTimeOffset?>("BorrowerReturnConditionReportedAt")
+                        .HasColumnType("timestamp with time zone");
+
                     b.Property<DateTimeOffset>("CreatedAt")
                         .HasColumnType("timestamp with time zone");
 

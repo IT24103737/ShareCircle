@@ -86,7 +86,7 @@ Subject to core application progress:
 - [x] Sustainability dashboard
 - [x] QR handover and return verification
 - [x] Community Request Board with offers and admin moderation
-- [ ] Digital Condition Passport (public history and owner return reports added; two-party assessments remain)
+- [x] Digital Condition Passport (public history and separate owner and borrower return reports)
 - [ ] Security review
 - [ ] Automated testing
 - [ ] Bug fixing

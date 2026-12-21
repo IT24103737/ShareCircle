@@ -127,7 +127,7 @@ const borrowRequest: borrowingApi.BorrowRequest = {
   id: 'request-1', listingId: 'item-1', listingTitle: 'Cordless drill',
   ownerId: 'member', borrowerId: 'neighbor', startDate: '2027-01-10',
   endDate: '2027-01-12', status: 'Pending', createdAt: expiresLater(), updatedAt: expiresLater(),
-  transactionStatus: null, ownerHandoverConfirmed: false, borrowerReceiptConfirmed: false, returnConditionReported: false,
+  transactionStatus: null, ownerHandoverConfirmed: false, borrowerReceiptConfirmed: false, returnConditionReported: false, borrowerReturnConditionReported: false,
 }
 const donationRequest: donationsApi.DonationRequest = {
   id: 'donation-1', listingId: 'item-1', listingTitle: 'Cordless drill',
@@ -811,8 +811,27 @@ describe('item discovery and listing management', () => {
     await user.selectOptions(await screen.findByLabelText('Condition'), 'Fair')
     await user.type(screen.getByLabelText('Note (optional)'), 'Small scratch')
     await user.click(screen.getByRole('button', { name: 'Save condition report' }))
-    expect(borrowingApi.recordReturnCondition).toHaveBeenCalledWith('restored', 'request-1', 'Fair', 'Small scratch')
-    expect(await screen.findByText('Return condition recorded in the item history.')).toBeInTheDocument()
+    expect(borrowingApi.recordReturnCondition).toHaveBeenCalledWith('restored', 'request-1', 'Fair', 'Small scratch', 'owner')
+    expect(await screen.findByText('Your return condition is recorded in the item history.')).toBeInTheDocument()
+  })
+
+  it('lets a borrower report the completed return separately', async () => {
+    vi.mocked(api.refreshBrowserSession).mockResolvedValue({ accessToken: 'restored', accessTokenExpiresAt: expiresLater() })
+    let reported = false
+    vi.mocked(borrowingApi.getBorrowRequests).mockImplementation(async (_token, direction) => {
+      const items = direction === 'outgoing' ? [{ ...borrowRequest, status: 'Completed' as const,
+        transactionStatus: 'Completed' as const, borrowerReturnConditionReported: reported }] : []
+      return { items, page: 1, pageSize: 20, totalCount: items.length }
+    })
+    vi.mocked(borrowingApi.recordReturnCondition).mockImplementation(async () => {
+      reported = true
+      return { ...borrowRequest, borrowerReturnConditionReported: true }
+    })
+    const user = open('/borrowing')
+    await user.selectOptions(await screen.findByLabelText('Condition'), 'Good')
+    await user.click(screen.getByRole('button', { name: 'Save condition report' }))
+    expect(borrowingApi.recordReturnCondition).toHaveBeenCalledWith('restored', 'request-1', 'Good', '', 'borrower')
+    expect(await screen.findByText('Your return condition is recorded in the item history.')).toBeInTheDocument()
   })
 
   it('sends a donation request for a neighbor donation listing', async () => {

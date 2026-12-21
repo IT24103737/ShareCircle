@@ -839,11 +839,22 @@ public sealed class ItemCatalogApiTests : IClassFixture<DatabaseFixture>, IAsync
         using var repeatReport = await owner.PostAsJsonAsync($"{path}/return/condition",
             new ReturnConditionInput { Condition = ItemCondition.Good });
         Assert.Equal(HttpStatusCode.Conflict, repeatReport.StatusCode);
+        using var wrongBorrowerReporter = await owner.PostAsJsonAsync($"{path}/return/condition/borrower",
+            new ReturnConditionInput { Condition = ItemCondition.Good });
+        Assert.Equal(HttpStatusCode.NotFound, wrongBorrowerReporter.StatusCode);
+        using var borrowerReport = await borrower.PostAsJsonAsync($"{path}/return/condition/borrower",
+            new ReturnConditionInput { Condition = ItemCondition.Good, Note = "  Returned clean  " });
+        Assert.Equal(HttpStatusCode.OK, borrowerReport.StatusCode);
+        Assert.True((await borrowerReport.Content.ReadFromJsonAsync<BorrowRequestResponse>())!.BorrowerReturnConditionReported);
+        using var repeatBorrowerReport = await borrower.PostAsJsonAsync($"{path}/return/condition/borrower",
+            new ReturnConditionInput { Condition = ItemCondition.Poor });
+        Assert.Equal(HttpStatusCode.Conflict, repeatBorrowerReport.StatusCode);
         var returnedHistory = await _guest.GetFromJsonAsync<ListingHistory>($"{ListingsPath}/{listing.Id}/history");
-        Assert.Equal(new[] { "Owner condition report", "Returned", "Borrowed", "Listed" },
-            returnedHistory!.Events.Select(entry => entry.Type).ToArray());
-        Assert.Equal(ItemCondition.Fair, returnedHistory.Events[0].Condition);
-        Assert.Equal("A small scratch", returnedHistory.Events[0].Note);
+        Assert.Equal(5, returnedHistory!.Events.Count);
+        Assert.Equal(ItemCondition.Fair, returnedHistory.Events.Single(entry => entry.Type == "Owner condition report").Condition);
+        Assert.Equal("A small scratch", returnedHistory.Events.Single(entry => entry.Type == "Owner condition report").Note);
+        Assert.Equal(ItemCondition.Good, returnedHistory.Events.Single(entry => entry.Type == "Borrower condition report").Condition);
+        Assert.Equal("Returned clean", returnedHistory.Events.Single(entry => entry.Type == "Borrower condition report").Note);
         Assert.False((await owner.GetFromJsonAsync<ListingPage>($"{ListingsPath}/mine"))!.Items
             .Single(item => item.Id == listing.Id).IsOnLoan);
         using var reopenedAfterReturn = await stranger.PostAsJsonAsync("/api/borrowing", new CreateBorrowRequest

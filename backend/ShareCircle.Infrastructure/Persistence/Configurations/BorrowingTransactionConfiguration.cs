@@ -18,6 +18,8 @@ public sealed class BorrowingTransactionConfiguration : IEntityTypeConfiguration
         builder.Property(transaction => transaction.Status).HasConversion<string>().HasMaxLength(20);
         builder.Property(transaction => transaction.ReturnCondition).HasConversion<string>().HasMaxLength(16);
         builder.Property(transaction => transaction.ReturnConditionNote).HasMaxLength(500);
+        builder.Property(transaction => transaction.BorrowerReturnCondition).HasConversion<string>().HasMaxLength(16);
+        builder.Property(transaction => transaction.BorrowerReturnConditionNote).HasMaxLength(500);
         builder.Property<uint>("Version").IsRowVersion();
         builder.HasIndex(transaction => transaction.ListingId);
         builder.HasOne(transaction => transaction.Request).WithOne(request => request.Transaction)

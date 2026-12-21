@@ -63,12 +63,12 @@ export function BorrowingPage() {
     }
   }
 
-  async function reportCondition(id: string, condition: ItemCondition, note: string) {
+  async function reportCondition(id: string, condition: ItemCondition, note: string, role: 'owner' | 'borrower') {
     if (!accessToken) return
     setBusyId(id)
     setError('')
     try {
-      await recordReturnCondition(accessToken, id, condition, note)
+      await recordReturnCondition(accessToken, id, condition, note, role)
       const [sent, received] = await Promise.all([
         getBorrowRequests(accessToken, 'outgoing', outgoingPage),
         getBorrowRequests(accessToken, 'incoming', incomingPage),
@@ -144,7 +144,7 @@ function RequestCard({ request, direction, busy, act, reportCondition }: {
   direction: 'outgoing' | 'incoming'
   busy: boolean
   act: (id: string, action: BorrowAction) => Promise<void>
-  reportCondition: (id: string, condition: ItemCondition, note: string) => Promise<void>
+  reportCondition: (id: string, condition: ItemCondition, note: string, role: 'owner' | 'borrower') => Promise<void>
 }) {
   const { accessToken } = useAuth()
   const [qrImage, setQrImage] = useState('')
@@ -173,7 +173,7 @@ function RequestCard({ request, direction, busy, act, reportCondition }: {
     event.preventDefault()
     const values = new FormData(event.currentTarget)
     void reportCondition(request.id, String(values.get('condition')) as ItemCondition,
-      String(values.get('note') ?? '').trim())
+      String(values.get('note') ?? '').trim(), direction === 'incoming' ? 'owner' : 'borrower')
   }
 
   async function showQr(kind: 'handover' | 'return') {
@@ -224,15 +224,15 @@ function RequestCard({ request, direction, busy, act, reportCondition }: {
         <button className="button button-primary" type="button" disabled={busy} onClick={() => { void act(request.id, 'return/confirm') }}>Confirm return</button>}
       {(request.status === 'Pending' || (request.status === 'Approved' && request.transactionStatus === 'Reserved')) && <button className="text-link" type="button" disabled={busy} onClick={() => { void act(request.id, 'cancel') }}>Cancel request</button>}
     </div>
-    {direction === 'incoming' && request.transactionStatus === 'Completed' && !request.returnConditionReported &&
+    {request.transactionStatus === 'Completed' && !(direction === 'incoming' ? request.returnConditionReported : request.borrowerReturnConditionReported) &&
       <form className="return-condition-form" onSubmit={submitCondition}>
         <h4>Report condition after return</h4>
-        <p>This owner reported assessment will appear publicly in the item's history.</p>
+        <p>Your {direction === 'incoming' ? 'owner' : 'borrower'} reported assessment will appear publicly in the item's history.</p>
         <label>Condition<select name="condition" required defaultValue="Good"><option value="New">New</option><option value="LikeNew">Like new</option><option value="Good">Good</option><option value="Fair">Fair</option><option value="Poor">Poor</option></select></label>
         <label>Note (optional)<textarea name="note" maxLength={500} rows={3} placeholder="Describe any change in condition. Do not include personal details." /></label>
         <button className="button button-outline" type="submit" disabled={busy}>Save condition report</button>
       </form>}
-    {direction === 'incoming' && request.returnConditionReported && <p>Return condition recorded in the item history.</p>}
+    {(direction === 'incoming' ? request.returnConditionReported : request.borrowerReturnConditionReported) && <p>Your return condition is recorded in the item history.</p>}
     {qrError && <p role="alert">{qrError}</p>}
     {qrImage && <div className="handover-qr"><img src={qrImage} alt="Borrowing QR code" /><p>{direction === 'outgoing' ? 'Owner' : 'Borrower'}: scan this code while signed in. Expires at {new Date(qrExpires).toLocaleTimeString()}.</p><button className="text-link" type="button" onClick={() => { void navigator.clipboard.writeText(qrLink).then(() => setCopyNotice('Link copied.'), () => setCopyNotice('Could not copy the link in this browser.')) }}>Copy scan link for local testing</button>{copyNotice && <p role="status">{copyNotice}</p>}</div>}
   </article>
