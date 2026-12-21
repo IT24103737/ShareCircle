@@ -2,6 +2,8 @@
 
 The Community needs page (`/community-requests`) lets visitors browse needs for items that are not yet listed. Visitors can search by title or description and filter by category or city. A signed-in, verified member can post a need and close or reopen their own request.
 
+The page presents **Open requests**, **Your open offers**, and **Your requests** as separate sections with headings and dividers. The **Ask your community** form is its own section below personal requests, so posting a new need is visually distinct from managing existing ones.
+
 The API is `/api/community-requests`: `GET /` is public; `GET /mine`, `POST /`, `POST /{id}/close`, and `POST /{id}/reopen` require a member session. Results are paginated. The public response contains a display name and city, but no email, phone, or address. Closed requests and requests from inactive members are hidden from public browsing. Ownership is checked by the API for every state change.
 
 Verified members can respond to an open need with one of their available public listings and a short message. `POST /api/community-requests/{id}/offers` validates that the member owns the listing, then opens a private conversation with the requester and sends the offer there. The existing message notification alerts the requester. An offer cannot be sent to your own need or to a closed need. No contact details are shared by this action.

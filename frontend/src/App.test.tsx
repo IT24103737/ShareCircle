@@ -1,4 +1,4 @@
-import { render, screen, waitFor } from '@testing-library/react'
+import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { AxiosError } from 'axios'
 import { StrictMode } from 'react'
@@ -235,6 +235,16 @@ describe('ShareCircle browser authentication', () => {
     open('/community-requests')
     expect(await screen.findByText('No open requests match these filters.')).toBeInTheDocument()
     expect(screen.getByRole('link', { name: 'Log in to post an item request' })).toHaveAttribute('href', '/login')
+  })
+
+  it('separates community requests, personal activity, and the new request form', async () => {
+    vi.mocked(api.refreshBrowserSession).mockResolvedValue({ accessToken: 'restored', accessTokenExpiresAt: expiresLater() })
+    open('/community-requests')
+    expect(await screen.findByRole('region', { name: 'Open requests' })).toBeInTheDocument()
+    expect(await screen.findByRole('region', { name: 'Your open offers' })).toBeInTheDocument()
+    expect(screen.getByRole('region', { name: 'Your requests' })).toBeInTheDocument()
+    const ask = screen.getByRole('region', { name: 'Ask your community' })
+    expect(within(ask).getByRole('button', { name: 'Post request' })).toBeInTheDocument()
   })
 
   it('lets a member offer their listing through a private conversation', async () => {

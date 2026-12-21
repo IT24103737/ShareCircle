@@ -156,7 +156,7 @@ export function CommunityRequestsPage() {
       <div className="field"><label htmlFor="need-city">City</label><input id="need-city" name="city" defaultValue={searchParams.get('city') ?? ''} placeholder="Any city" /></div>
       <button className="button button-primary" type="submit">Apply filters</button>
     </form>
-    <section className="community-section" aria-labelledby="open-needs"><h2 id="open-needs">Open requests</h2>
+    <section className="community-section" aria-labelledby="open-needs"><div className="community-section-header"><p className="eyebrow">Community board</p><h2 id="open-needs">Open requests</h2><p>See what neighbors are looking for and offer an item you can share.</p></div>
       {!publicRequests && <p role="status">Loading community requests…</p>}
       {publicRequests && (publicRequests.items.length ? <div className="community-grid">{publicRequests.items.map(item => <article className="community-card" key={item.id}>
         <span className="listing-pill">{item.categoryName}</span><h3>{item.title}</h3><p>{item.description}</p>
@@ -173,25 +173,27 @@ export function CommunityRequestsPage() {
       </article>)}</div> : <p className="listing-empty">No open requests match these filters.</p>)}
       {publicRequests && <PageNav current={publicRequests.page} total={publicRequests.totalCount} pageSize={publicRequests.pageSize} href={pageHref} />}
     </section>
-    {status === 'authenticated' && <section className="community-section" aria-labelledby="my-offers"><h2 id="my-offers">Your open offers</h2>
+    {status === 'authenticated' && <section className="community-section" aria-labelledby="my-offers"><div className="community-section-header"><p className="eyebrow">Items you offered</p><h2 id="my-offers">Your open offers</h2><p>Follow up on items you have offered to other members.</p></div>
       {myOffers.length ? <div className="community-grid">{myOffers.map(offer => <article className="community-card" key={offer.id}>
         <span className="listing-pill">Offered</span><h3>{offer.listingTitle}</h3><p>For “{offer.requestTitle}”</p>
         <div className="community-offer-actions"><Link className="text-link" to={`/messages/${offer.threadId}`}>Open conversation</Link><button className="text-link" type="button" disabled={busy} onClick={() => { void withdraw(offer) }}>Withdraw offer</button></div>
       </article>)}</div> : <p>No open offers.</p>}
     </section>}
-    {status === 'authenticated' ? <section className="community-section" aria-labelledby="my-needs"><h2 id="my-needs">Your requests</h2>
+    {status === 'authenticated' ? <><section className="community-section" aria-labelledby="my-needs"><div className="community-section-header"><p className="eyebrow">Needs you posted</p><h2 id="my-needs">Your requests</h2><p>Manage the requests you have shared with your community.</p></div>
       {mine && (mine.items.length ? <div className="community-grid">{mine.items.map(item => <article className="community-card" key={item.id}>
         <span className="listing-pill">{item.isClosed ? 'Closed' : 'Open'}</span><h3>{item.title}</h3><p>{item.description}</p>
         {item.isModerated && <p>Hidden by moderation. Contact an administrator for review.</p>}
         <button className="text-link" type="button" disabled={busy} onClick={() => { void toggle(item) }}>{item.isClosed ? 'Reopen request' : 'Close request'}</button>
       </article>)}</div> : <p>You have not posted a request yet.</p>)}
-      <form className="community-create" onSubmit={submit}><h3>Ask your community</h3><p>Describe the item you need. Share only your city, not your address or contact details.</p>
+    </section>
+    <section className="community-section community-create-section" aria-labelledby="ask-community"><div className="community-section-header"><p className="eyebrow">Post a new need</p><h2 id="ask-community">Ask your community</h2><p>Looking for something that is not listed? Tell neighbors what you need.</p></div>
+      <form className="community-create" onSubmit={submit}><p>Describe the item you need. Share only your city, not your address or contact details.</p>
         <div className="field"><label htmlFor="new-need-category">Category</label><select id="new-need-category" name="categoryId" required defaultValue=""><option value="" disabled>Choose a category</option>{categories.map(item => <option key={item.id} value={item.id}>{item.name}</option>)}</select></div>
         <div className="field"><label htmlFor="new-need-title">Item needed</label><input id="new-need-title" name="title" minLength={5} maxLength={120} required placeholder="For example, a sewing machine" /></div>
         <div className="field"><label htmlFor="new-need-description">What do you need it for?</label><textarea id="new-need-description" name="description" minLength={10} maxLength={1000} required rows={4} /></div>
         <div className="field"><label htmlFor="new-need-city">City</label><input id="new-need-city" name="city" minLength={2} maxLength={100} required placeholder="City only" /></div>
         <button className="button button-primary" type="submit" disabled={busy}><Plus size={17} aria-hidden="true" /> Post request</button>
       </form>
-    </section> : <p className="community-signin"><Link className="text-link" to="/login" state={{ from: '/community-requests' }}>Log in to post an item request</Link></p>}
+    </section></> : <p className="community-signin"><Link className="text-link" to="/login" state={{ from: '/community-requests' }}>Log in to post an item request</Link></p>}
   </ItemShell>
 }
