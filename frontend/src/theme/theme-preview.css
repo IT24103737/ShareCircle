@@ -15,8 +15,7 @@
 }
 
 :root[data-theme="slate"] body:has(.home-page) {
-  background: var(--sharing-pattern) left -110px bottom -95px / clamp(360px, 36vw, 560px) auto no-repeat,
-    radial-gradient(ellipse 60% 68% at 0% 75%, var(--hero-halo), transparent 78%),
+  background: radial-gradient(ellipse 60% 68% at 0% 75%, var(--hero-halo), transparent 78%),
     radial-gradient(ellipse 48% 55% at 100% 8%, var(--hero-halo-secondary), transparent 80%), var(--page-bg);
 }
 

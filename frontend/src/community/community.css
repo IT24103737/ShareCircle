@@ -5,8 +5,9 @@
 .community-section-header .eyebrow { margin: 0 0 7px; }
 .community-section-header h2 { font-size: clamp(25px, 2.5vw, 31px); margin: 0 0 6px; line-height: 1.2; }
 .community-section-header > p:last-child { max-width: 65ch; margin: 0; color: var(--muted); line-height: 1.5; }
-.community-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); align-items: start; gap: 17px; }
-.community-card { min-width: 0; padding: 17px; border: 1px solid var(--line); border-radius: 16px; background: linear-gradient(155deg, var(--card-highlight), var(--surface) 62%); box-shadow: 0 12px 30px #06140e35; overflow-wrap: anywhere; }
+.community-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); align-items: stretch; gap: 17px; }
+.community-card { display: flex; flex-direction: column; min-width: 0; padding: 17px; border: 1px solid var(--line); border-radius: 16px; background: linear-gradient(155deg, var(--card-highlight), var(--surface) 62%); box-shadow: 0 12px 30px #06140e35; overflow-wrap: anywhere; }
+.community-card > .text-link:last-child { align-self: flex-start; margin-top: auto; }
 .community-card h3 { font-size: 19px; margin: 12px 0 7px; }
 .community-card p { color: var(--muted); line-height: 1.5; white-space: pre-wrap; }
 .community-card-foot { display: flex; justify-content: space-between; flex-wrap: wrap; align-items: center; gap: 10px; border-top: 1px solid var(--line); margin-top: 18px; padding-top: 14px; font-size: 13px; }
