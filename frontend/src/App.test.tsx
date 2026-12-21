@@ -312,6 +312,11 @@ describe('ShareCircle browser authentication', () => {
   it('keeps the home page public', () => {
     open()
     expect(screen.getByRole('heading', { name: /share more.*waste less/i })).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: 'One community. More ways to share.' })).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Explore community needs' })).toHaveAttribute('href', '/community-requests')
+    expect(screen.getByRole('link', { name: 'Browse exchanges' })).toHaveAttribute('href', '/listings?listingType=Exchange')
+    expect(screen.getByRole('link', { name: 'Browse donations' })).toHaveAttribute('href', '/listings?listingType=Donate')
+    expect(screen.getByRole('img', { name: 'Neighbors exchanging a projector and cookbooks' })).toBeInTheDocument()
     expect(screen.getByRole('link', { name: 'Get started' })).toHaveAttribute('href', '/register')
     expect(screen.getByRole('link', { name: 'Log in' })).toHaveAttribute('href', '/login')
     expect(screen.getByRole('link', { name: 'About us' })).toHaveAttribute('href', '/about')

@@ -1,5 +1,5 @@
 import { ArrowRight, LogOut, UserRound } from 'lucide-react'
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Link, Navigate, Outlet, useLocation, useSearchParams } from 'react-router-dom'
 import { readAuthError } from '../auth/api'
 import { returnPath } from '../auth/navigation'
@@ -8,11 +8,38 @@ import { Brand, FormMessages } from './AuthLayout'
 import { getAdminDashboard, getAdminStatistic, getMemberDashboard } from '../dashboard/api'
 import type { AdminDashboard, AdminStatisticPage, MemberDashboard } from '../dashboard/api'
 import '../dashboard/dashboard.css'
+import './home-features.css'
 import { ModerationPanel } from '../dashboard/ModerationPanel'
 
 export function HomePage() {
   const { status } = useAuth()
   const authenticated = status === 'authenticated'
+  const tourRef = useRef<HTMLElement>(null)
+
+  useEffect(() => {
+    const tour = tourRef.current
+    if (!tour || typeof IntersectionObserver === 'undefined' || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return
+    const panels = tour.querySelectorAll<HTMLElement>('.feature-panel')
+    const observer = new IntersectionObserver((entries) => {
+      entries.forEach((entry) => {
+        if (entry.isIntersecting) {
+          entry.target.classList.add('is-visible')
+          observer.unobserve(entry.target)
+        }
+      })
+    }, { threshold: 0.15, rootMargin: '0px 0px -40px 0px' })
+    panels.forEach((panel) => observer.observe(panel))
+    tour.classList.add('is-animated')
+    return () => { observer.disconnect(); tour.classList.remove('is-animated') }
+  }, [])
+
+  const features = [
+    { title: 'Community needs', label: 'Find what your neighbors need', description: 'Post an item you are looking for, even when nobody has listed it yet. Neighbors can offer a listed item and start a conversation.', image: '/features/community-needs.webp', alt: 'Neighbors discussing a sewing machine and sewing supplies', link: '/community-requests', action: 'Explore community needs' },
+    { title: 'Borrowing requests', label: 'Borrow with a clear plan', description: 'Choose an item, request the dates you need it, and let the owner respond. Follow the handover and return together.', image: '/features/requests.webp', alt: 'Neighbors handing over a cordless drill in its case', link: authenticated ? '/borrowing' : '/listings?listingType=Borrow', action: authenticated ? 'View borrowing requests' : 'Find something to borrow' },
+    { title: 'Exchanges', label: 'Trade what you have for what you need', description: 'Offer one of your listed items for another member’s item. Both members review the swap and confirm it after exchanging.', image: '/features/exchanges.webp', alt: 'Neighbors exchanging a projector and cookbooks', link: '/listings?listingType=Exchange', action: 'Browse exchanges' },
+    { title: 'Donations', label: 'Give useful things a new home', description: 'List something you no longer need, or request an item a neighbor is giving away. The owner chooses who receives it.', image: '/features/donations.webp', alt: 'A neighbor giving a child’s bicycle to a family', link: '/listings?listingType=Donate', action: 'Browse donations' },
+    { title: 'Messages', label: 'Agree on the details privately', description: 'Ask questions, coordinate a meeting, and keep the conversation in ShareCircle before completing a request.', image: '/features/messages.webp', alt: 'Two neighbors messaging about a shared household tool', link: authenticated ? '/messages' : '/register', action: authenticated ? 'Open messages' : 'Join the conversation' },
+  ]
 
   return (
     <div className="page home-page">
@@ -42,6 +69,13 @@ export function HomePage() {
         </section>
         <div className="community-photo hero-photo" role="img" aria-label="Neighbors sharing a toolbox over a garden fence" />
       </main>
+      <section className="feature-tour" ref={tourRef} aria-labelledby="feature-tour-title">
+        <div className="feature-tour-intro"><span className="hero-kicker">Made for sharing nearby</span><h2 id="feature-tour-title">One community. More ways to share.</h2><p>Discover how ShareCircle helps useful things move between neighbors.</p></div>
+        <div className="feature-tour-list">{features.map((feature, index) => <article className="feature-panel" key={feature.title}>
+          <div className="feature-panel-image"><img src={feature.image} alt={feature.alt} loading="lazy" decoding="async" /></div>
+          <div className="feature-panel-copy"><span className="feature-number">{String(index + 1).padStart(2, '0')} / 05</span><p className="feature-label">{feature.title}</p><h3>{feature.label}</h3><p>{feature.description}</p><Link className="feature-link" to={feature.link}>{feature.action} <ArrowRight size={18} aria-hidden="true" /></Link></div>
+        </article>)}</div>
+      </section>
     </div>
   )
 }
