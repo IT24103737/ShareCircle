@@ -337,11 +337,15 @@ describe('ShareCircle browser authentication', () => {
       open()
       const intro = screen.getByRole('heading', { name: 'One community. More ways to share.' }).parentElement!
       const exchangePanel = screen.getByRole('heading', { name: 'Trade what you have for what you need' }).closest('article')!
-      expect(observed).toHaveLength(6)
+      expect(observed).toHaveLength(7)
       expect(intro).not.toHaveClass('is-visible')
       reveal?.([{ target: intro, isIntersecting: true } as unknown as IntersectionObserverEntry], {} as IntersectionObserver)
       reveal?.([{ target: exchangePanel, isIntersecting: true } as unknown as IntersectionObserverEntry], {} as IntersectionObserver)
       expect(intro).toHaveClass('is-visible')
+      expect(exchangePanel).toHaveClass('is-visible')
+      reveal?.([{ target: exchangePanel, isIntersecting: false } as unknown as IntersectionObserverEntry], {} as IntersectionObserver)
+      expect(exchangePanel).not.toHaveClass('is-visible')
+      reveal?.([{ target: exchangePanel, isIntersecting: true } as unknown as IntersectionObserverEntry], {} as IntersectionObserver)
       expect(exchangePanel).toHaveClass('is-visible')
     } finally { vi.unstubAllGlobals() }
   })

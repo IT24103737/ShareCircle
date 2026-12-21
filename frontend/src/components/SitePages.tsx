@@ -19,18 +19,19 @@ export function HomePage() {
   useEffect(() => {
     const tour = tourRef.current
     if (!tour || typeof IntersectionObserver === 'undefined' || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return
+    const home = tour.closest<HTMLElement>('.home-page')
+    const hero = home?.querySelector<HTMLElement>('.hero-layout')
     const panels = tour.querySelectorAll<HTMLElement>('.feature-tour-intro, .feature-panel')
     const observer = new IntersectionObserver((entries) => {
       entries.forEach((entry) => {
-        if (entry.isIntersecting) {
-          entry.target.classList.add('is-visible')
-          observer.unobserve(entry.target)
-        }
+        entry.target.classList.toggle('is-visible', entry.isIntersecting)
       })
     }, { threshold: 0.15, rootMargin: '0px 0px -40px 0px' })
+    if (hero) observer.observe(hero)
     panels.forEach((panel) => observer.observe(panel))
+    home?.classList.add('is-animated')
     tour.classList.add('is-animated')
-    return () => { observer.disconnect(); tour.classList.remove('is-animated') }
+    return () => { observer.disconnect(); home?.classList.remove('is-animated'); tour.classList.remove('is-animated') }
   }, [])
 
   const features = [
