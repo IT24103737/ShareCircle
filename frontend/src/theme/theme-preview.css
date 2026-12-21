@@ -10,6 +10,7 @@
   --hero-halo: #c7e0d3; --hero-halo-secondary: #c8dfdc; --hero-band: transparent;
   --brand-mark-bg: #315e59; --brand-mark-ink: #f4f8f5;
   --sharing-pattern: url('/sharing-paths-light.svg');
+  --hero-ribbon: url('/sharing-ribbon-light.svg');
   --account-pattern-opacity: 1;
   --market-shade-start: #d6eadc; --market-shade-end: #d8e8e5;
 }
