@@ -1,6 +1,6 @@
 .borrowing-section { margin-top: 38px; }
 .borrowing-section h2 { font-size: 25px; margin-bottom: 16px; }
-.borrowing-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); align-items: start; gap: 16px; }
+.borrowing-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); align-items: stretch; gap: 16px; }
 .borrowing-card { min-width: 0; padding: 17px; border: 1px solid var(--line); border-radius: 15px; background: linear-gradient(155deg, var(--card-highlight), var(--surface) 62%); box-shadow: 0 12px 30px #06140e35; }
 .borrowing-card-top { display: flex; justify-content: space-between; align-items: center; color: var(--mint); }
 .borrowing-card-summary { display: flex; align-items: center; gap: 14px; margin: 15px 0 13px; }
