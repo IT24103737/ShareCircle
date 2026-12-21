@@ -323,6 +323,29 @@ describe('ShareCircle browser authentication', () => {
     expect(screen.getByRole('link', { name: 'Contact us' })).toHaveAttribute('href', '/contact')
   })
 
+  it('reveals the feature tour as sections enter the viewport', () => {
+    const observed: Element[] = []
+    let reveal: IntersectionObserverCallback | undefined
+    vi.stubGlobal('matchMedia', () => ({ matches: false }))
+    vi.stubGlobal('IntersectionObserver', class {
+      constructor(callback: IntersectionObserverCallback) { reveal = callback }
+      observe(element: Element) { observed.push(element) }
+      unobserve() { /* Already revealed. */ }
+      disconnect() { /* Cleanup. */ }
+    })
+    try {
+      open()
+      const intro = screen.getByRole('heading', { name: 'One community. More ways to share.' }).parentElement!
+      const exchangePanel = screen.getByRole('heading', { name: 'Trade what you have for what you need' }).closest('article')!
+      expect(observed).toHaveLength(6)
+      expect(intro).not.toHaveClass('is-visible')
+      reveal?.([{ target: intro, isIntersecting: true } as unknown as IntersectionObserverEntry], {} as IntersectionObserver)
+      reveal?.([{ target: exchangePanel, isIntersecting: true } as unknown as IntersectionObserverEntry], {} as IntersectionObserver)
+      expect(intro).toHaveClass('is-visible')
+      expect(exchangePanel).toHaveClass('is-visible')
+    } finally { vi.unstubAllGlobals() }
+  })
+
   it('shows public About and Contact pages', async () => {
     const user = open('/about')
     expect(screen.getByRole('heading', { name: 'Useful things deserve to be shared.' })).toBeInTheDocument()

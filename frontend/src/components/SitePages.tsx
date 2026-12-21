@@ -19,7 +19,7 @@ export function HomePage() {
   useEffect(() => {
     const tour = tourRef.current
     if (!tour || typeof IntersectionObserver === 'undefined' || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return
-    const panels = tour.querySelectorAll<HTMLElement>('.feature-panel')
+    const panels = tour.querySelectorAll<HTMLElement>('.feature-tour-intro, .feature-panel')
     const observer = new IntersectionObserver((entries) => {
       entries.forEach((entry) => {
         if (entry.isIntersecting) {
