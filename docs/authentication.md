@@ -1,5 +1,11 @@
 # ShareCircle Authentication
 
+For a portfolio demo, repeat registration with a fresh test account when you are
+ready to record it. The local API PowerShell window shows the simulated phone OTP.
+Each code expires after five minutes, and a new send replaces the old code. Do not
+publish a recording that reveals a live code, password, token, or personal phone
+number.
+
 ## Local configuration
 
 Use `.env.example` as the template for the ignored root `.env`. Set a unique `POSTGRES_PASSWORD` before starting Docker Compose. The existing local PostgreSQL password belongs in `.env` and the corresponding User Secrets connection strings. Choose different credentials for shared or hosted environments.

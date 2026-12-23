@@ -8,11 +8,15 @@ items within their communities.
 
 ## Project Status
 
-The project is under active development. Authentication is integrated into `develop`.
-Category browsing, item listings, one cover photo per listing, search, filters,
-public member profiles, and the wishlist are in progress on `feature/item-listings`.
-The first borrowing request and reservation batch is in progress on the local
-`feature/borrowing` branch, based on the item listing work.
+The project is under active development on `feature/borrowing`. The local demo
+includes authentication, public discovery, listings and photos, borrowing with
+handover and return QR codes, donations, exchanges, messaging, notifications,
+reviews, wishlists, dashboards, community requests, moderation, trust scores,
+sustainability totals, and item condition history.
+
+Phone verification in the local demo uses a simulated SMS sender: the code appears
+in the API PowerShell window. Email messages are captured by Mailpit. Public signup
+is not ready for production until real delivery services are configured.
 
 ## Planned Features
 
