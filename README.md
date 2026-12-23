@@ -18,7 +18,7 @@ Phone verification in the local demo uses a simulated SMS sender: the code appea
 in the API PowerShell window. Email messages are captured by Mailpit. Public signup
 is not ready for production until real delivery services are configured.
 
-## Planned Features
+## Implemented Features
 
 - Public user profiles
 - Borrowing and lending
@@ -32,6 +32,9 @@ is not ready for production until real delivery services are configured.
 - QR handover verification
 - Community Request Board
 - Digital Condition Passport
+
+These features are available in the local demo. Production delivery services,
+deployment, and a final mobile review remain outstanding.
 
 ## Technology Stack
 
@@ -117,6 +120,7 @@ See the [test and security checks](docs/authentication.md#verification) for the 
 ## Documentation
 
 - [Authentication Setup, API, and Security](docs/authentication.md)
+- [API Endpoint Map](docs/api-reference.md)
 - [Item Listings and Wishlist](docs/item-listings.md)
 - [Borrowing Requests and Reservations](docs/borrowing.md)
 - [Functional Requirements](docs/requirements/functional-requirements.md)
