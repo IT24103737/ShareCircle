@@ -9,3 +9,5 @@ Local testing: use two verified accounts in separate browsers. The owner approve
 For a return, the borrower selects **Start return**, then **Show return QR** and copies the link. The owner opens it in their signed-in browser, checks the returned item, and selects **Confirm return**. The request is completed. The handover and return codes have different protection purposes and cannot be used for the other step.
 
 QR confirmation currently covers borrowing receipt and return. Donation and exchange handovers still use their existing confirmation controls. Production deployment must persist ASP.NET Core Data Protection keys across instances and restarts or unexpired QR codes will stop working.
+
+In Production, set `DataProtection__KeysPath` to an existing absolute directory on persistent storage. Mount the same directory into every API instance and back it up. The API refuses to start when the directory is missing. Restrict access to the API identity because the key files are sensitive. Password recovery tokens also depend on this key ring across restarts.
