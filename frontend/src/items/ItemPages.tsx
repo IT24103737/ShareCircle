@@ -1,5 +1,5 @@
 import { ArrowLeft, ArrowRight, ChevronDown, CircleUserRound, Heart, MapPin, Menu, PackageOpen, Plus, X } from 'lucide-react'
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import type { FormEvent, ReactNode } from 'react'
 import { Link, NavLink, useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { readAuthError } from '../auth/api'
@@ -30,13 +30,18 @@ function ItemHeader() {
   const { borrowingUnread, donationsUnread, exchangesUnread, messagesUnread } = useNotifications()
   const [menuOpen, setMenuOpen] = useState(false)
   const [profileOpen, setProfileOpen] = useState(false)
+  const profileMenuRef = useRef<HTMLDivElement>(null)
   const { pathname } = useLocation()
   const profileSection = ['/dashboard', '/profile', '/donations', '/messages', '/wishlist'].some(path => pathname === path || pathname.startsWith(`${path}/`))
   useEffect(() => {
     if (!profileOpen) return
     const close = (event: KeyboardEvent) => { if (event.key === 'Escape') setProfileOpen(false) }
+    const closeOutside = (event: PointerEvent) => {
+      if (event.target instanceof Node && !profileMenuRef.current?.contains(event.target)) setProfileOpen(false)
+    }
     document.addEventListener('keydown', close)
-    return () => document.removeEventListener('keydown', close)
+    document.addEventListener('pointerdown', closeOutside)
+    return () => { document.removeEventListener('keydown', close); document.removeEventListener('pointerdown', closeOutside) }
   }, [profileOpen])
   return <header className="site-header">
     <Brand />
@@ -48,7 +53,7 @@ function ItemHeader() {
       aria-label="Main navigation" onClick={event => { if ((event.target as HTMLElement).closest('a')) { setMenuOpen(false); setProfileOpen(false) } }}>
       <NavLink className="header-link" to="/listings" end>Browse</NavLink>
       <NavLink className="header-link" to="/community-requests">Community needs</NavLink>
-      {status === 'authenticated' ? <><NavLink className="header-link" to="/listings/mine">My listings</NavLink><NavLink className="header-link notification-link" to="/borrowing">Requests{borrowingUnread > 0 && <span className="notification-dot" aria-label={`${borrowingUnread} unread borrowing updates`} />}</NavLink><NavLink className="header-link notification-link" to="/exchanges">Exchanges{exchangesUnread > 0 && <span className="notification-dot" aria-label={`${exchangesUnread} unread exchange updates`} />}</NavLink><div className="profile-menu"><button className={`profile-menu-toggle${profileSection ? ' is-current' : ''}`} type="button" aria-label="Profile menu" aria-controls="profile-menu-panel" aria-expanded={profileOpen} onClick={() => setProfileOpen(value => !value)}><CircleUserRound size={21} aria-hidden="true" /><span>Profile</span>{donationsUnread + messagesUnread > 0 && <span className="notification-dot" aria-label={`${donationsUnread + messagesUnread} unread profile updates`} />}<ChevronDown size={15} aria-hidden="true" /></button>{profileOpen && <div id="profile-menu-panel" className="profile-menu-panel"><NavLink to="/dashboard">Dashboard</NavLink><NavLink to="/profile/edit">Edit profile</NavLink><NavLink to="/donations">Donations{donationsUnread > 0 && <span className="notification-dot" aria-label={`${donationsUnread} unread donation updates`} />}</NavLink><NavLink to="/messages">Messages{messagesUnread > 0 && <span className="notification-dot" aria-label={`${messagesUnread} unread messages`} />}</NavLink><NavLink to="/wishlist">Wishlist</NavLink></div>}</div></> : <NavLink className="header-link" to="/login">Log in</NavLink>}
+      {status === 'authenticated' ? <><NavLink className="header-link" to="/listings/mine">My listings</NavLink><NavLink className="header-link notification-link" to="/borrowing">Requests{borrowingUnread > 0 && <span className="notification-dot" aria-label={`${borrowingUnread} unread borrowing updates`} />}</NavLink><NavLink className="header-link notification-link" to="/exchanges">Exchanges{exchangesUnread > 0 && <span className="notification-dot" aria-label={`${exchangesUnread} unread exchange updates`} />}</NavLink><div className="profile-menu" ref={profileMenuRef}><button className={`profile-menu-toggle${profileSection ? ' is-current' : ''}`} type="button" aria-label="Profile menu" aria-controls="profile-menu-panel" aria-expanded={profileOpen} onClick={() => setProfileOpen(value => !value)}><CircleUserRound size={21} aria-hidden="true" /><span>Profile</span>{donationsUnread + messagesUnread > 0 && <span className="notification-dot" aria-label={`${donationsUnread + messagesUnread} unread profile updates`} />}<ChevronDown size={15} aria-hidden="true" /></button>{profileOpen && <div id="profile-menu-panel" className="profile-menu-panel"><NavLink to="/dashboard">Dashboard</NavLink><NavLink to="/profile/edit">Edit profile</NavLink><NavLink to="/donations">Donations{donationsUnread > 0 && <span className="notification-dot" aria-label={`${donationsUnread} unread donation updates`} />}</NavLink><NavLink to="/messages">Messages{messagesUnread > 0 && <span className="notification-dot" aria-label={`${messagesUnread} unread messages`} />}</NavLink><NavLink to="/wishlist">Wishlist</NavLink></div>}</div></> : <NavLink className="header-link" to="/login">Log in</NavLink>}
       <NavLink className="header-link" to="/about">About us</NavLink>
       <NavLink className="header-link" to="/contact">Contact us</NavLink>
     </nav>
