@@ -967,6 +967,12 @@ public sealed class ItemCatalogApiTests : IClassFixture<DatabaseFixture>, IAsync
         var competing = await CreateDonationAsync(other, listing.Id);
         var path = $"/api/donations/{request.Id}";
 
+        Assert.DoesNotContain((await other.GetFromJsonAsync<DonationRequestPage>("/api/donations/outgoing"))!.Items,
+            item => item.Id == request.Id);
+        Assert.Empty((await other.GetFromJsonAsync<DonationRequestPage>("/api/donations/incoming"))!.Items);
+        using var unrelatedCancel = await other.PostAsync($"{path}/cancel", null);
+        Assert.Equal(HttpStatusCode.NotFound, unrelatedCancel.StatusCode);
+
         using var wrongApproval = await recipient.PostAsync($"{path}/approve", null);
         using var prematureReceipt = await recipient.PostAsync($"{path}/handover/confirm-receipt", null);
         Assert.Equal(HttpStatusCode.NotFound, wrongApproval.StatusCode);
@@ -1111,6 +1117,12 @@ public sealed class ItemCatalogApiTests : IClassFixture<DatabaseFixture>, IAsync
         var competing = await CreateExchangeAsync(other, wanted.Id, otherOffer.Id);
         var path = $"/api/exchanges/{request.Id}";
 
+        Assert.DoesNotContain((await other.GetFromJsonAsync<ExchangeRequestPage>("/api/exchanges/outgoing"))!.Items,
+            item => item.Id == request.Id);
+        Assert.Empty((await other.GetFromJsonAsync<ExchangeRequestPage>("/api/exchanges/incoming"))!.Items);
+        using var unrelatedCancel = await other.PostAsync($"{path}/cancel", null);
+        Assert.Equal(HttpStatusCode.NotFound, unrelatedCancel.StatusCode);
+
         using var wrongApproval = await requester.PostAsync($"{path}/approve", null);
         Assert.Equal(HttpStatusCode.NotFound, wrongApproval.StatusCode);
         using var approve = await owner.PostAsync($"{path}/approve", null);
@@ -1203,6 +1215,9 @@ public sealed class ItemCatalogApiTests : IClassFixture<DatabaseFixture>, IAsync
 
         using var approved = await owner.PostAsync($"/api/borrowing/{request.Id}/approve", null);
         Assert.Equal(HttpStatusCode.OK, approved.StatusCode);
+        Assert.Equal(1, (await borrower.GetFromJsonAsync<NotificationSnapshot>("/api/notifications"))!.BorrowingUnread);
+        using var otherUserRead = await owner.PostAsync("/api/notifications/read/Borrowing", null);
+        Assert.Equal(HttpStatusCode.NoContent, otherUserRead.StatusCode);
         Assert.Equal(1, (await borrower.GetFromJsonAsync<NotificationSnapshot>("/api/notifications"))!.BorrowingUnread);
         using var read = await owner.PostAsync("/api/notifications/read/Borrowing", null);
         Assert.Equal(HttpStatusCode.NoContent, read.StatusCode);
