@@ -29,6 +29,8 @@ function ItemHeader() {
   const { status } = useAuth()
   const { borrowingUnread, donationsUnread, exchangesUnread, messagesUnread } = useNotifications()
   const [menuOpen, setMenuOpen] = useState(false)
+  const mobileMenuRef = useRef<HTMLElement>(null)
+  const mobileMenuToggleRef = useRef<HTMLButtonElement>(null)
   const [profileOpen, setProfileOpen] = useState(false)
   const profileMenuRef = useRef<HTMLDivElement>(null)
   const { pathname } = useLocation()
@@ -43,13 +45,24 @@ function ItemHeader() {
     document.addEventListener('pointerdown', closeOutside)
     return () => { document.removeEventListener('keydown', close); document.removeEventListener('pointerdown', closeOutside) }
   }, [profileOpen])
+  useEffect(() => {
+    if (!menuOpen) return
+    const close = (event: KeyboardEvent) => { if (event.key === 'Escape') setMenuOpen(false) }
+    const closeOutside = (event: PointerEvent) => {
+      if (event.target instanceof Node && !mobileMenuRef.current?.contains(event.target) &&
+          !mobileMenuToggleRef.current?.contains(event.target)) setMenuOpen(false)
+    }
+    document.addEventListener('keydown', close)
+    document.addEventListener('pointerdown', closeOutside)
+    return () => { document.removeEventListener('keydown', close); document.removeEventListener('pointerdown', closeOutside) }
+  }, [menuOpen])
   return <header className="site-header">
     <Brand />
-    <button className="mobile-menu-toggle" type="button" aria-controls="item-navigation" aria-expanded={menuOpen}
+    <button className="mobile-menu-toggle" ref={mobileMenuToggleRef} type="button" aria-controls="item-navigation" aria-expanded={menuOpen}
       aria-label={menuOpen ? 'Close menu' : 'Open menu'} onClick={() => setMenuOpen(value => !value)}>
       {menuOpen ? <X size={20} aria-hidden="true" /> : <Menu size={20} aria-hidden="true" />}<span>Menu</span>
     </button>
-    <nav id="item-navigation" className={`header-actions item-navigation${menuOpen ? ' is-open' : ''}`}
+    <nav id="item-navigation" ref={mobileMenuRef} className={`header-actions item-navigation${menuOpen ? ' is-open' : ''}`}
       aria-label="Main navigation" onClick={event => { if ((event.target as HTMLElement).closest('a')) { setMenuOpen(false); setProfileOpen(false) } }}>
       <NavLink className="header-link" to="/listings" end>Browse</NavLink>
       <NavLink className="header-link" to="/community-requests">Community needs</NavLink>
