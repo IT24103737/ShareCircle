@@ -26,6 +26,8 @@ export function BorrowingPage() {
   const incomingPage = pageFrom(searchParams.get('incomingPage'))
   const [outgoing, setOutgoing] = useState<BorrowRequestPage | null>(null)
   const [incoming, setIncoming] = useState<BorrowRequestPage | null>(null)
+  const [loadError, setLoadError] = useState('')
+  const [retryCount, setRetryCount] = useState(0)
   const [error, setError] = useState('')
   const [busyId, setBusyId] = useState<string | null>(null)
 
@@ -36,13 +38,20 @@ export function BorrowingPage() {
         getBorrowRequests(accessToken, 'outgoing', outgoingPage),
         getBorrowRequests(accessToken, 'incoming', incomingPage),
       ]).then(([sent, received]) => {
-        if (active) { setOutgoing(sent); setIncoming(received); setError('') }
+        if (active) { setOutgoing(sent); setIncoming(received); setLoadError(''); setError('') }
       }, (cause) => {
-        if (active) setError(readAuthError(cause, 'Borrowing requests could not be loaded.').messages.join(' '))
+        if (active) setLoadError(readAuthError(cause, 'Borrowing requests could not be loaded.').messages.join(' '))
       })
     }
     return () => { active = false }
-  }, [accessToken, outgoingPage, incomingPage, revision])
+  }, [accessToken, outgoingPage, incomingPage, revision, retryCount])
+
+  function retryLoad() {
+    setOutgoing(null)
+    setIncoming(null)
+    setLoadError('')
+    setRetryCount(count => count + 1)
+  }
 
   async function act(id: string, action: BorrowAction) {
     if (!accessToken) return
@@ -101,8 +110,9 @@ export function BorrowingPage() {
   return <ItemShell>
     <div className="items-heading"><div><p className="eyebrow">Borrowing</p><h1>Borrowing requests</h1><p>Track the items you requested and respond to neighbors who want to borrow yours.</p></div><Link className="button button-outline" to="/listings">Browse listings <ArrowRight size={17} aria-hidden="true" /></Link></div>
     {error && <FormMessages errors={[error]} />}
-    {section('Requests I sent', outgoing, 'outgoing')}
-    {section('Requests I received', incoming, 'incoming')}
+    {loadError ? <div className="borrowing-load-error"><FormMessages errors={[loadError]} />
+      <button className="button button-outline" type="button" onClick={retryLoad}>Try loading again</button></div>
+      : <>{section('Requests I sent', outgoing, 'outgoing')}{section('Requests I received', incoming, 'incoming')}</>}
   </ItemShell>
 }
 

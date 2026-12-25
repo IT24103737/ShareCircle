@@ -775,6 +775,23 @@ describe('item discovery and listing management', () => {
     expect(await screen.findByText('Approved')).toBeInTheDocument()
   })
 
+  it('offers a retry instead of showing endless loading after borrowing requests fail', async () => {
+    vi.mocked(api.refreshBrowserSession).mockResolvedValue({ accessToken: 'restored', accessTokenExpiresAt: expiresLater() })
+    const emptyPage = { items: [], page: 1, pageSize: 20, totalCount: 0 }
+    vi.mocked(borrowingApi.getBorrowRequests).mockImplementation(async (_token, direction) => {
+      if (direction === 'incoming') throw new Error('Network unavailable')
+      return emptyPage
+    })
+    const user = open('/borrowing')
+
+    expect(await screen.findByText('Borrowing requests could not be loaded.')).toBeInTheDocument()
+    expect(screen.queryByText('Loading requests…')).not.toBeInTheDocument()
+    vi.mocked(borrowingApi.getBorrowRequests).mockResolvedValue(emptyPage)
+    await user.click(screen.getByRole('button', { name: 'Try loading again' }))
+    expect(await screen.findByText('No sent requests yet.')).toBeInTheDocument()
+    expect(screen.getByText('No received requests yet.')).toBeInTheDocument()
+  })
+
   it('shows a compact photo in a borrowing request when one exists', async () => {
     vi.mocked(api.refreshBrowserSession).mockResolvedValue({ accessToken: 'restored', accessTokenExpiresAt: expiresLater() })
     vi.mocked(borrowingApi.getBorrowRequests).mockImplementation(async (_token, direction) => {
