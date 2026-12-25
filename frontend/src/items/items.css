@@ -99,13 +99,21 @@
 @media (max-width: 690px) {
   .items-heading { align-items: start; flex-direction: column; }
   .listing-filters { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .listing-grid, .listing-detail { grid-template-columns: minmax(0, 1fr); }
+  .listing-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+  .listing-detail { grid-template-columns: minmax(0, 1fr); }
+  .listing-card-mark { height: 120px; }
+  .listing-card-body { padding: 13px; }
+  .listing-meta { gap: 6px; font-size: 12px; }
+  .listing-pill, .listing-loan-pill { padding: 4px 7px; }
+  .listing-card h2 { font-size: 17px; }
+  .listing-card-foot, .listing-owner-actions { flex-wrap: wrap; gap: 6px; }
+  .listing-member-link { font-size: 12px; }
   .listing-detail-mark { min-height: 210px; }
 }
 @media (max-width: 450px) {
   .listing-filters, .listing-form-row { grid-template-columns: minmax(0, 1fr); }
   .listing-editor { padding: 18px; }
-  .listing-card-body { padding: 18px; }
   .listing-facts div { grid-template-columns: 100px minmax(0, 1fr); }
 }
+@media (max-width: 360px) { .listing-grid { grid-template-columns: minmax(0, 1fr); } }
 @media (prefers-reduced-motion: reduce) { .listing-card { transition: none; } .listing-card:has(h2 a):hover, .listing-card:has(h2 a):focus-within { transform: none; } }
