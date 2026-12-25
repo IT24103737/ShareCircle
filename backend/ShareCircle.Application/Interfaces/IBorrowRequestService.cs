@@ -1,5 +1,4 @@
 using ShareCircle.Application.DTOs.Borrowing;
-using ShareCircle.Application.DTOs.Items;
 
 namespace ShareCircle.Application.Interfaces;
 
@@ -7,9 +6,9 @@ public interface IBorrowRequestService
 {
     Task<BorrowWriteResult> CreateAsync(Guid borrowerId, CreateBorrowRequest request, CancellationToken cancellationToken);
 
-    Task<BorrowRequestPage> GetOutgoingAsync(Guid borrowerId, ListingPageQuery query, CancellationToken cancellationToken);
+    Task<BorrowRequestPage> GetOutgoingAsync(Guid borrowerId, BorrowRequestListQuery query, CancellationToken cancellationToken);
 
-    Task<BorrowRequestPage> GetIncomingAsync(Guid ownerId, ListingPageQuery query, CancellationToken cancellationToken);
+    Task<BorrowRequestPage> GetIncomingAsync(Guid ownerId, BorrowRequestListQuery query, CancellationToken cancellationToken);
 
     Task<byte[]?> GetPhotoAsync(Guid participantId, Guid requestId, CancellationToken cancellationToken);
 

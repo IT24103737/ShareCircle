@@ -9,6 +9,9 @@ on the Day 3 item listing commit on `feature/item-listings`.
 2. Use two verified local accounts. Account A creates an available **Borrow**
    listing. Account B opens that listing and chooses pickup and return dates.
 3. Account B sends the request and opens **Borrowing requests** from the header.
+   Pending and approved requests appear under **Ongoing requests**. Completed
+   returns appear under **Completed requests**. Declined and cancelled requests
+   appear under **Closed requests**. Each section has sent and received lists.
 4. Account A opens **Borrowing requests** and approves or declines the incoming
    request. A second overlapping request cannot be approved while the first
    remains approved.
@@ -42,8 +45,10 @@ All endpoints below require a valid access token.
 | POST | `/api/borrowing/{id}/return/confirm` | Owner confirms return |
 
 The creation body is `{ "listingId": "<uuid>", "startDate": "YYYY-MM-DD",
-"endDate": "YYYY-MM-DD" }`. Both list endpoints support `page` and
-`pageSize`, with a maximum page size of 100. Responses include only request,
+"endDate": "YYYY-MM-DD" }`. Both list endpoints support `page`, `pageSize`,
+and optional `group=Ongoing|Completed|Closed`. Omitting `group` returns all
+statuses. The group filter runs before pagination, with a maximum page size of
+100. Responses include only request,
 item, date, status, and participant IDs. Contact information is not returned.
 The request photo endpoint also works after the listing is archived, but only
 for the two request participants. It returns 404 for unrelated members or a

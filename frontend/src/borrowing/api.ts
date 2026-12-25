@@ -4,6 +4,7 @@ import type { ItemCondition } from '../items/api'
 export type BorrowStatus = 'Pending' | 'Approved' | 'Declined' | 'Cancelled' | 'Completed'
 export type TransactionStatus = 'Reserved' | 'Active' | 'ReturnPending' | 'Completed' | 'Cancelled'
 export type BorrowAction = 'approve' | 'decline' | 'cancel' | 'handover/confirm-owner' | 'handover/confirm-receipt' | 'return/request' | 'return/confirm'
+export type BorrowRequestGroup = 'Ongoing' | 'Completed' | 'Closed'
 
 export interface BorrowRequest {
   id: string
@@ -46,8 +47,8 @@ export async function createBorrowRequest(token: string, input: BorrowRequestInp
   return (await api.post<BorrowRequest>('', input, { headers: bearer(token) })).data
 }
 
-export async function getBorrowRequests(token: string, direction: 'outgoing' | 'incoming', page: number) {
-  return (await api.get<BorrowRequestPage>(`/${direction}`, { headers: bearer(token), params: { page } })).data
+export async function getBorrowRequests(token: string, direction: 'outgoing' | 'incoming', page: number, group?: BorrowRequestGroup) {
+  return (await api.get<BorrowRequestPage>(`/${direction}`, { headers: bearer(token), params: { page, group } })).data
 }
 
 export async function getBorrowRequestPhoto(token: string, id: string): Promise<Blob | null> {

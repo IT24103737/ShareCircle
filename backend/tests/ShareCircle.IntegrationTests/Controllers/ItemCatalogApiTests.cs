@@ -690,6 +690,43 @@ public sealed class ItemCatalogApiTests : IClassFixture<DatabaseFixture>, IAsync
     }
 
     [Fact]
+    public async Task Borrowing_ListsFilterGroupsBeforePagination()
+    {
+        var (_, ownerClient) = await SignInAsync();
+        var (_, borrowerClient) = await SignInAsync();
+        using var owner = ownerClient;
+        using var borrower = borrowerClient;
+        var category = await CategoryAsync();
+        var start = DateOnly.FromDateTime(DateTime.UtcNow).AddDays(3);
+        var pendingListing = await CreateListingAsync(owner, Request(category));
+        var approvedListing = await CreateListingAsync(owner, Request(category));
+        var declinedListing = await CreateListingAsync(owner, Request(category));
+        var pending = await CreateBorrowAsync(borrower, pendingListing.Id, start, start.AddDays(2));
+        var approved = await CreateBorrowAsync(borrower, approvedListing.Id, start, start.AddDays(2));
+        var declined = await CreateBorrowAsync(borrower, declinedListing.Id, start, start.AddDays(2));
+        using var approve = await owner.PostAsync($"/api/borrowing/{approved.Id}/approve", null);
+        using var decline = await owner.PostAsync($"/api/borrowing/{declined.Id}/decline", null);
+        Assert.Equal(HttpStatusCode.OK, approve.StatusCode);
+        Assert.Equal(HttpStatusCode.OK, decline.StatusCode);
+
+        var outgoing = await borrower.GetFromJsonAsync<BorrowRequestPage>("/api/borrowing/outgoing?group=Ongoing&pageSize=1");
+        var incoming = await owner.GetFromJsonAsync<BorrowRequestPage>("/api/borrowing/incoming?group=Ongoing&pageSize=1&page=2");
+        var closed = await borrower.GetFromJsonAsync<BorrowRequestPage>("/api/borrowing/outgoing?group=Closed");
+        var completed = await borrower.GetFromJsonAsync<BorrowRequestPage>("/api/borrowing/outgoing?group=Completed");
+        var all = await borrower.GetFromJsonAsync<BorrowRequestPage>("/api/borrowing/outgoing");
+
+        Assert.Equal(2, outgoing!.TotalCount);
+        Assert.Single(outgoing.Items);
+        Assert.Contains(outgoing.Items[0].Id, new[] { pending.Id, approved.Id });
+        Assert.Equal(2, incoming!.TotalCount);
+        Assert.Single(incoming.Items);
+        Assert.NotEqual(outgoing.Items[0].Id, incoming.Items[0].Id);
+        Assert.Equal(declined.Id, Assert.Single(closed!.Items).Id);
+        Assert.Empty(completed!.Items);
+        Assert.Equal(3, all!.TotalCount);
+    }
+
+    [Fact]
     public async Task Borrowing_ApprovedRangesCannotOverlapAndArchiveWaitsForCancellation()
     {
         var (_, ownerClient) = await SignInAsync();
@@ -826,6 +863,8 @@ public sealed class ItemCatalogApiTests : IClassFixture<DatabaseFixture>, IAsync
         Assert.Equal(HttpStatusCode.OK, finish.StatusCode);
         Assert.Equal(BorrowRequestStatus.Completed, completed!.Status);
         Assert.Equal(BorrowingTransactionStatus.Completed, completed.TransactionStatus);
+        Assert.Equal(request.Id, Assert.Single((await borrower.GetFromJsonAsync<BorrowRequestPage>(
+            "/api/borrowing/outgoing?group=Completed"))!.Items).Id);
         using var wrongReporter = await borrower.PostAsJsonAsync($"{path}/return/condition",
             new ReturnConditionInput { Condition = ItemCondition.Fair, Note = "A small scratch" });
         Assert.Equal(HttpStatusCode.NotFound, wrongReporter.StatusCode);

@@ -62,14 +62,14 @@ internal sealed class BorrowRequestService(ApplicationDbContext context) : IBorr
             : new BorrowWriteResult(BorrowWriteStatus.Conflict);
     }
 
-    public Task<BorrowRequestPage> GetOutgoingAsync(Guid borrowerId, ListingPageQuery query,
+    public Task<BorrowRequestPage> GetOutgoingAsync(Guid borrowerId, BorrowRequestListQuery query,
         CancellationToken cancellationToken)
     {
         return ReadPageAsync(context.BorrowRequests.AsNoTracking().Where(request =>
             request.BorrowerId == borrowerId), query, cancellationToken);
     }
 
-    public Task<BorrowRequestPage> GetIncomingAsync(Guid ownerId, ListingPageQuery query,
+    public Task<BorrowRequestPage> GetIncomingAsync(Guid ownerId, BorrowRequestListQuery query,
         CancellationToken cancellationToken)
     {
         return ReadPageAsync(context.BorrowRequests.AsNoTracking().Where(request =>
@@ -244,8 +244,17 @@ internal sealed class BorrowRequestService(ApplicationDbContext context) : IBorr
              transaction.Status == BorrowingTransactionStatus.ReturnPending), cancellationToken);
 
     private static async Task<BorrowRequestPage> ReadPageAsync(IQueryable<BorrowRequest> requests,
-        ListingPageQuery query, CancellationToken cancellationToken)
+        BorrowRequestListQuery query, CancellationToken cancellationToken)
     {
+        requests = query.Group switch
+        {
+            BorrowRequestGroup.Ongoing => requests.Where(request => request.Status == BorrowRequestStatus.Pending ||
+                request.Status == BorrowRequestStatus.Approved),
+            BorrowRequestGroup.Completed => requests.Where(request => request.Status == BorrowRequestStatus.Completed),
+            BorrowRequestGroup.Closed => requests.Where(request => request.Status == BorrowRequestStatus.Declined ||
+                request.Status == BorrowRequestStatus.Cancelled),
+            _ => requests
+        };
         var count = await requests.CountAsync(cancellationToken);
         var offset = ((long)query.Page - 1) * query.PageSize;
         if (offset >= count) return new BorrowRequestPage([], query.Page, query.PageSize, count);

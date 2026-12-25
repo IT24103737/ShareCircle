@@ -3,7 +3,6 @@ using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.IdentityModel.JsonWebTokens;
 using ShareCircle.Application.DTOs.Borrowing;
-using ShareCircle.Application.DTOs.Items;
 using ShareCircle.Application.Interfaces;
 
 namespace ShareCircle.API.Controllers;
@@ -24,14 +23,14 @@ public sealed class BorrowingController(IBorrowRequestService borrowing, IBorrow
     }
 
     [HttpGet("outgoing")]
-    public async Task<ActionResult<BorrowRequestPage>> Outgoing([FromQuery] ListingPageQuery query,
+    public async Task<ActionResult<BorrowRequestPage>> Outgoing([FromQuery] BorrowRequestListQuery query,
         CancellationToken cancellationToken)
     {
         return Ok(await borrowing.GetOutgoingAsync(UserId, query, cancellationToken));
     }
 
     [HttpGet("incoming")]
-    public async Task<ActionResult<BorrowRequestPage>> Incoming([FromQuery] ListingPageQuery query,
+    public async Task<ActionResult<BorrowRequestPage>> Incoming([FromQuery] BorrowRequestListQuery query,
         CancellationToken cancellationToken)
     {
         return Ok(await borrowing.GetIncomingAsync(UserId, query, cancellationToken));

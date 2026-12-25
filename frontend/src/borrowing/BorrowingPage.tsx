@@ -9,7 +9,7 @@ import { FormMessages } from '../components/AuthLayout'
 import { ItemShell, PageNav } from '../items/ItemPages'
 import { useNotifications } from '../notifications/session'
 import { changeBorrowRequest, getBorrowHandoverQr, getBorrowRequestPhoto, getBorrowRequests, getBorrowReturnQr, recordReturnCondition, redeemBorrowHandoverQr, redeemBorrowReturnQr } from './api'
-import type { BorrowAction, BorrowRequest, BorrowRequestPage } from './api'
+import type { BorrowAction, BorrowRequest, BorrowRequestGroup, BorrowRequestPage } from './api'
 import type { ItemCondition } from '../items/api'
 import './borrowing.css'
 
@@ -18,14 +18,25 @@ function pageFrom(value: string | null) {
   return Number.isSafeInteger(page) && page > 0 ? page : 1
 }
 
+const requestGroups: BorrowRequestGroup[] = ['Ongoing', 'Completed', 'Closed']
+const requestDirections = ['outgoing', 'incoming'] as const
+type RequestDirection = typeof requestDirections[number]
+type RequestListKey = `${BorrowRequestGroup}-${RequestDirection}`
+
+function requestListKey(group: BorrowRequestGroup, direction: RequestDirection): RequestListKey {
+  return `${group}-${direction}`
+}
+
+function pageParameter(group: BorrowRequestGroup, direction: RequestDirection) {
+  return `${group.toLowerCase()}${direction === 'outgoing' ? 'Sent' : 'Received'}Page`
+}
+
 export function BorrowingPage() {
   const { accessToken } = useAuth()
   const { revision } = useNotifications()
   const [searchParams] = useSearchParams()
-  const outgoingPage = pageFrom(searchParams.get('outgoingPage'))
-  const incomingPage = pageFrom(searchParams.get('incomingPage'))
-  const [outgoing, setOutgoing] = useState<BorrowRequestPage | null>(null)
-  const [incoming, setIncoming] = useState<BorrowRequestPage | null>(null)
+  const query = searchParams.toString()
+  const [pages, setPages] = useState<Partial<Record<RequestListKey, BorrowRequestPage>>>({})
   const [loadError, setLoadError] = useState('')
   const [retryCount, setRetryCount] = useState(0)
   const [error, setError] = useState('')
@@ -34,21 +45,31 @@ export function BorrowingPage() {
   useEffect(() => {
     let active = true
     if (accessToken) {
-      void Promise.all([
-        getBorrowRequests(accessToken, 'outgoing', outgoingPage),
-        getBorrowRequests(accessToken, 'incoming', incomingPage),
-      ]).then(([sent, received]) => {
-        if (active) { setOutgoing(sent); setIncoming(received); setLoadError(''); setError('') }
+      setPages({})
+      const lists = requestGroups.flatMap(group => requestDirections.map(direction => ({
+        group, direction, key: requestListKey(group, direction),
+        page: pageFrom(searchParams.get(pageParameter(group, direction))),
+      })))
+      void Promise.all(lists.map(async list => ({
+        key: list.key,
+        result: await getBorrowRequests(accessToken, list.direction, list.page, list.group),
+      }))).then(results => {
+        if (active) {
+          setPages(Object.fromEntries(results.map(({ key, result }) => [key, result])) as Record<RequestListKey, BorrowRequestPage>)
+          setLoadError('')
+        }
       }, (cause) => {
-        if (active) setLoadError(readAuthError(cause, 'Borrowing requests could not be loaded.').messages.join(' '))
+        if (active) {
+          setPages({})
+          setLoadError(readAuthError(cause, 'Borrowing requests could not be loaded.').messages.join(' '))
+        }
       })
     }
     return () => { active = false }
-  }, [accessToken, outgoingPage, incomingPage, revision, retryCount])
+  }, [accessToken, query, revision, retryCount, searchParams])
 
   function retryLoad() {
-    setOutgoing(null)
-    setIncoming(null)
+    setPages({})
     setLoadError('')
     setRetryCount(count => count + 1)
   }
@@ -59,12 +80,7 @@ export function BorrowingPage() {
     setError('')
     try {
       await changeBorrowRequest(accessToken, id, action)
-      const [sent, received] = await Promise.all([
-        getBorrowRequests(accessToken, 'outgoing', outgoingPage),
-        getBorrowRequests(accessToken, 'incoming', incomingPage),
-      ])
-      setOutgoing(sent)
-      setIncoming(received)
+      setRetryCount(count => count + 1)
     } catch (cause) {
       setError(readAuthError(cause, 'Could not update the request.').messages.join(' '))
     } finally {
@@ -78,32 +94,36 @@ export function BorrowingPage() {
     setError('')
     try {
       await recordReturnCondition(accessToken, id, condition, note, role)
-      const [sent, received] = await Promise.all([
-        getBorrowRequests(accessToken, 'outgoing', outgoingPage),
-        getBorrowRequests(accessToken, 'incoming', incomingPage),
-      ])
-      setOutgoing(sent)
-      setIncoming(received)
+      setRetryCount(count => count + 1)
     } catch (cause) {
       setError(readAuthError(cause, 'Could not save the condition report.').messages.join(' '))
     } finally { setBusyId(null) }
   }
 
-  function pageHref(direction: 'outgoing' | 'incoming', page: number) {
+  function pageHref(group: BorrowRequestGroup, direction: RequestDirection, page: number) {
     const next = new URLSearchParams(searchParams)
-    next.set(direction === 'outgoing' ? 'outgoingPage' : 'incomingPage', String(page))
+    next.set(pageParameter(group, direction), String(page))
     return `/borrowing?${next}`
   }
 
-  function section(title: string, page: BorrowRequestPage | null, direction: 'outgoing' | 'incoming') {
-    return <section className="borrowing-section" aria-label={title}>
-      <h2>{title}</h2>
+  function requestList(group: BorrowRequestGroup, direction: RequestDirection) {
+    const page = pages[requestListKey(group, direction)]
+    const title = direction === 'outgoing' ? 'Requests I sent' : 'Requests I received'
+    return <div className="borrowing-list" aria-label={`${group} ${title.toLowerCase()}`}>
+      <h3>{title}</h3>
       {!page && <p role="status">Loading requests…</p>}
       {page && (page.items.length ? <div className="borrowing-grid">{page.items.map((item) =>
         <RequestCard key={item.id} request={item} direction={direction} busy={busyId === item.id} act={act} reportCondition={reportCondition} />)}</div>
-        : <p className="listing-empty">No {direction === 'outgoing' ? 'sent' : 'received'} requests yet.</p>)}
+        : <p className="listing-empty">No {direction === 'outgoing' ? 'sent' : 'received'} {group.toLowerCase()} requests.</p>)}
       {page && <PageNav current={page.page} total={page.totalCount} pageSize={page.pageSize}
-        href={(next) => pageHref(direction, next)} />}
+        href={(next) => pageHref(group, direction, next)} />}
+    </div>
+  }
+
+  function section(group: BorrowRequestGroup) {
+    return <section key={group} className="borrowing-section" aria-label={`${group} requests`}>
+      <h2>{group} requests</h2>
+      {requestDirections.map(direction => <div className="borrowing-direction" key={direction}>{requestList(group, direction)}</div>)}
     </section>
   }
 
@@ -112,7 +132,7 @@ export function BorrowingPage() {
     {error && <FormMessages errors={[error]} />}
     {loadError ? <div className="borrowing-load-error"><FormMessages errors={[loadError]} />
       <button className="button button-outline" type="button" onClick={retryLoad}>Try loading again</button></div>
-      : <>{section('Requests I sent', outgoing, 'outgoing')}{section('Requests I received', incoming, 'incoming')}</>}
+      : <>{requestGroups.map(section)}</>}
   </ItemShell>
 }
 

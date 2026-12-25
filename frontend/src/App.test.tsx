@@ -760,8 +760,8 @@ describe('item discovery and listing management', () => {
   it('lets a listing owner approve an incoming request', async () => {
     vi.mocked(api.refreshBrowserSession).mockResolvedValue({ accessToken: 'restored', accessTokenExpiresAt: expiresLater() })
     let approved = false
-    vi.mocked(borrowingApi.getBorrowRequests).mockImplementation(async (_token, direction) => {
-      const items = direction === 'incoming' ? [{ ...borrowRequest, status: approved ? 'Approved' as const : 'Pending' as const }] : []
+    vi.mocked(borrowingApi.getBorrowRequests).mockImplementation(async (_token, direction, _page, group) => {
+      const items = direction === 'incoming' && group === 'Ongoing' ? [{ ...borrowRequest, status: approved ? 'Approved' as const : 'Pending' as const }] : []
       return { items, page: 1, pageSize: 20, totalCount: items.length }
     })
     vi.mocked(borrowingApi.changeBorrowRequest).mockImplementation(async () => {
@@ -773,6 +773,29 @@ describe('item discovery and listing management', () => {
     await user.click(await screen.findByRole('button', { name: 'Approve' }))
     expect(borrowingApi.changeBorrowRequest).toHaveBeenCalledWith('restored', 'request-1', 'approve')
     expect(await screen.findByText('Approved')).toBeInTheDocument()
+  })
+
+  it('shows ongoing, completed, and closed borrowing requests in separate ordered sections', async () => {
+    vi.mocked(api.refreshBrowserSession).mockResolvedValue({ accessToken: 'restored', accessTokenExpiresAt: expiresLater() })
+    vi.mocked(borrowingApi.getBorrowRequests).mockImplementation(async (_token, direction, _page, group) => {
+      const items = direction !== 'outgoing' ? [] : group === 'Ongoing' ? [borrowRequest]
+        : group === 'Completed' ? [{ ...borrowRequest, id: 'completed-1', status: 'Completed' as const,
+          borrowerReturnConditionReported: true }]
+          : [{ ...borrowRequest, id: 'closed-1', status: 'Declined' as const }]
+      return { items, page: 1, pageSize: 20, totalCount: items.length }
+    })
+    open('/borrowing?completedSentPage=2')
+
+    await screen.findByText('Declined')
+    const sections = screen.getAllByRole('region', { name: /requests$/i })
+    expect(sections.map(section => section.getAttribute('aria-label'))).toEqual([
+      'Ongoing requests', 'Completed requests', 'Closed requests',
+    ])
+    expect(within(sections[0]).getByText('Pending')).toBeInTheDocument()
+    expect(within(sections[1]).getByText('Completed')).toBeInTheDocument()
+    expect(within(sections[2]).getByText('Declined')).toBeInTheDocument()
+    expect(borrowingApi.getBorrowRequests).toHaveBeenCalledWith('restored', 'outgoing', 2, 'Completed')
+    expect(borrowingApi.getBorrowRequests).toHaveBeenCalledWith('restored', 'incoming', 1, 'Ongoing')
   })
 
   it('offers a retry instead of showing endless loading after borrowing requests fail', async () => {
@@ -788,14 +811,14 @@ describe('item discovery and listing management', () => {
     expect(screen.queryByText('Loading requests…')).not.toBeInTheDocument()
     vi.mocked(borrowingApi.getBorrowRequests).mockResolvedValue(emptyPage)
     await user.click(screen.getByRole('button', { name: 'Try loading again' }))
-    expect(await screen.findByText('No sent requests yet.')).toBeInTheDocument()
-    expect(screen.getByText('No received requests yet.')).toBeInTheDocument()
+    expect(await screen.findByText('No sent ongoing requests.')).toBeInTheDocument()
+    expect(screen.getByText('No received ongoing requests.')).toBeInTheDocument()
   })
 
   it('shows a compact photo in a borrowing request when one exists', async () => {
     vi.mocked(api.refreshBrowserSession).mockResolvedValue({ accessToken: 'restored', accessTokenExpiresAt: expiresLater() })
-    vi.mocked(borrowingApi.getBorrowRequests).mockImplementation(async (_token, direction) => {
-      const items = direction === 'incoming' ? [borrowRequest] : []
+    vi.mocked(borrowingApi.getBorrowRequests).mockImplementation(async (_token, direction, _page, group) => {
+      const items = direction === 'incoming' && group === 'Ongoing' ? [borrowRequest] : []
       return { items, page: 1, pageSize: 20, totalCount: items.length }
     })
     vi.mocked(borrowingApi.getBorrowRequestPhoto).mockResolvedValue(new Blob(['photo'], { type: 'image/png' }))
@@ -816,8 +839,8 @@ describe('item discovery and listing management', () => {
   it('lets an owner confirm handover and shows the next participant step', async () => {
     vi.mocked(api.refreshBrowserSession).mockResolvedValue({ accessToken: 'restored', accessTokenExpiresAt: expiresLater() })
     let confirmed = false
-    vi.mocked(borrowingApi.getBorrowRequests).mockImplementation(async (_token, direction) => {
-      const items = direction === 'incoming' ? [{ ...borrowRequest, status: 'Approved' as const,
+    vi.mocked(borrowingApi.getBorrowRequests).mockImplementation(async (_token, direction, _page, group) => {
+      const items = direction === 'incoming' && group === 'Ongoing' ? [{ ...borrowRequest, status: 'Approved' as const,
         transactionStatus: 'Reserved' as const, ownerHandoverConfirmed: confirmed }] : []
       return { items, page: 1, pageSize: 20, totalCount: items.length }
     })
@@ -834,8 +857,8 @@ describe('item discovery and listing management', () => {
   it('lets an owner report item condition after a completed return', async () => {
     vi.mocked(api.refreshBrowserSession).mockResolvedValue({ accessToken: 'restored', accessTokenExpiresAt: expiresLater() })
     let reported = false
-    vi.mocked(borrowingApi.getBorrowRequests).mockImplementation(async (_token, direction) => {
-      const items = direction === 'incoming' ? [{ ...borrowRequest, status: 'Completed' as const,
+    vi.mocked(borrowingApi.getBorrowRequests).mockImplementation(async (_token, direction, _page, group) => {
+      const items = direction === 'incoming' && group === 'Completed' ? [{ ...borrowRequest, status: 'Completed' as const,
         transactionStatus: 'Completed' as const, returnConditionReported: reported }] : []
       return { items, page: 1, pageSize: 20, totalCount: items.length }
     })
@@ -854,8 +877,8 @@ describe('item discovery and listing management', () => {
   it('lets a borrower report the completed return separately', async () => {
     vi.mocked(api.refreshBrowserSession).mockResolvedValue({ accessToken: 'restored', accessTokenExpiresAt: expiresLater() })
     let reported = false
-    vi.mocked(borrowingApi.getBorrowRequests).mockImplementation(async (_token, direction) => {
-      const items = direction === 'outgoing' ? [{ ...borrowRequest, status: 'Completed' as const,
+    vi.mocked(borrowingApi.getBorrowRequests).mockImplementation(async (_token, direction, _page, group) => {
+      const items = direction === 'outgoing' && group === 'Completed' ? [{ ...borrowRequest, status: 'Completed' as const,
         transactionStatus: 'Completed' as const, borrowerReturnConditionReported: reported }] : []
       return { items, page: 1, pageSize: 20, totalCount: items.length }
     })
