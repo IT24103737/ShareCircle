@@ -19,13 +19,7 @@ function pageFrom(value: string | null) {
 }
 
 const requestGroups: BorrowRequestGroup[] = ['Ongoing', 'Completed', 'Closed']
-const requestDirections = ['outgoing', 'incoming'] as const
-type RequestDirection = typeof requestDirections[number]
-type RequestListKey = `${BorrowRequestGroup}-${RequestDirection}`
-
-function requestListKey(group: BorrowRequestGroup, direction: RequestDirection): RequestListKey {
-  return `${group}-${direction}`
-}
+type RequestDirection = 'outgoing' | 'incoming'
 
 function pageParameter(group: BorrowRequestGroup, direction: RequestDirection) {
   return `${group.toLowerCase()}${direction === 'outgoing' ? 'Sent' : 'Received'}Page`
@@ -36,7 +30,8 @@ export function BorrowingPage() {
   const { revision } = useNotifications()
   const [searchParams] = useSearchParams()
   const query = searchParams.toString()
-  const [pages, setPages] = useState<Partial<Record<RequestListKey, BorrowRequestPage>>>({})
+  const direction: RequestDirection = searchParams.get('view') === 'received' ? 'incoming' : 'outgoing'
+  const [pages, setPages] = useState<Partial<Record<BorrowRequestGroup, BorrowRequestPage>>>({})
   const [loadError, setLoadError] = useState('')
   const [retryCount, setRetryCount] = useState(0)
   const [error, setError] = useState('')
@@ -46,16 +41,14 @@ export function BorrowingPage() {
     let active = true
     if (accessToken) {
       setPages({})
-      const lists = requestGroups.flatMap(group => requestDirections.map(direction => ({
-        group, direction, key: requestListKey(group, direction),
-        page: pageFrom(searchParams.get(pageParameter(group, direction))),
-      })))
-      void Promise.all(lists.map(async list => ({
-        key: list.key,
-        result: await getBorrowRequests(accessToken, list.direction, list.page, list.group),
+      setLoadError('')
+      void Promise.all(requestGroups.map(async group => ({
+        group,
+        result: await getBorrowRequests(accessToken, direction,
+          pageFrom(searchParams.get(pageParameter(group, direction))), group),
       }))).then(results => {
         if (active) {
-          setPages(Object.fromEntries(results.map(({ key, result }) => [key, result])) as Record<RequestListKey, BorrowRequestPage>)
+          setPages(Object.fromEntries(results.map(({ group, result }) => [group, result])) as Record<BorrowRequestGroup, BorrowRequestPage>)
           setLoadError('')
         }
       }, (cause) => {
@@ -66,7 +59,7 @@ export function BorrowingPage() {
       })
     }
     return () => { active = false }
-  }, [accessToken, query, revision, retryCount, searchParams])
+  }, [accessToken, direction, query, revision, retryCount, searchParams])
 
   function retryLoad() {
     setPages({})
@@ -106,29 +99,31 @@ export function BorrowingPage() {
     return `/borrowing?${next}`
   }
 
-  function requestList(group: BorrowRequestGroup, direction: RequestDirection) {
-    const page = pages[requestListKey(group, direction)]
-    const title = direction === 'outgoing' ? 'Requests I sent' : 'Requests I received'
-    return <div className="borrowing-list" aria-label={`${group} ${title.toLowerCase()}`}>
-      <h3>{title}</h3>
-      {!page && <p role="status">Loading requests…</p>}
-      {page && (page.items.length ? <div className="borrowing-grid">{page.items.map((item) =>
-        <RequestCard key={item.id} request={item} direction={direction} busy={busyId === item.id} act={act} reportCondition={reportCondition} />)}</div>
-        : <p className="listing-empty">No {direction === 'outgoing' ? 'sent' : 'received'} {group.toLowerCase()} requests.</p>)}
-      {page && <PageNav current={page.page} total={page.totalCount} pageSize={page.pageSize}
-        href={(next) => pageHref(group, direction, next)} />}
-    </div>
+  function viewHref(view: 'sent' | 'received') {
+    const next = new URLSearchParams(searchParams)
+    next.set('view', view)
+    return `/borrowing?${next}`
   }
 
   function section(group: BorrowRequestGroup) {
+    const page = pages[group]
     return <section key={group} className="borrowing-section" aria-label={`${group} requests`}>
       <h2>{group} requests</h2>
-      {requestDirections.map(direction => <div className="borrowing-direction" key={direction}>{requestList(group, direction)}</div>)}
+      {!page && <p role="status">Loading requests…</p>}
+      {page && (page.items.length ? <div className="borrowing-grid">{page.items.map((item) =>
+        <RequestCard key={item.id} request={item} direction={direction} busy={busyId === item.id} act={act} reportCondition={reportCondition} />)}</div>
+        : <p className="listing-empty">No {group.toLowerCase()} requests.</p>)}
+      {page && <PageNav current={page.page} total={page.totalCount} pageSize={page.pageSize}
+        href={(next) => pageHref(group, direction, next)} />}
     </section>
   }
 
   return <ItemShell>
     <div className="items-heading"><div><p className="eyebrow">Borrowing</p><h1>Borrowing requests</h1><p>Track the items you requested and respond to neighbors who want to borrow yours.</p></div><Link className="button button-outline" to="/listings">Browse listings <ArrowRight size={17} aria-hidden="true" /></Link></div>
+    <nav className="borrowing-view-switch" aria-label="Request direction">
+      <Link to={viewHref('sent')} aria-current={direction === 'outgoing' ? 'page' : undefined}>Requests I sent</Link>
+      <Link to={viewHref('received')} aria-current={direction === 'incoming' ? 'page' : undefined}>Requests I received</Link>
+    </nav>
     {error && <FormMessages errors={[error]} />}
     {loadError ? <div className="borrowing-load-error"><FormMessages errors={[loadError]} />
       <button className="button button-outline" type="button" onClick={retryLoad}>Try loading again</button></div>

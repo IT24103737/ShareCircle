@@ -768,7 +768,7 @@ describe('item discovery and listing management', () => {
       approved = true
       return { ...borrowRequest, status: 'Approved' }
     })
-    const user = open('/borrowing')
+    const user = open('/borrowing?view=received')
 
     await user.click(await screen.findByRole('button', { name: 'Approve' }))
     expect(borrowingApi.changeBorrowRequest).toHaveBeenCalledWith('restored', 'request-1', 'approve')
@@ -784,7 +784,7 @@ describe('item discovery and listing management', () => {
           : [{ ...borrowRequest, id: 'closed-1', status: 'Declined' as const }]
       return { items, page: 1, pageSize: 20, totalCount: items.length }
     })
-    open('/borrowing?completedSentPage=2')
+    const user = open('/borrowing?completedSentPage=2')
 
     await screen.findByText('Declined')
     const sections = screen.getAllByRole('region', { name: /requests$/i })
@@ -795,7 +795,10 @@ describe('item discovery and listing management', () => {
     expect(within(sections[1]).getByText('Completed')).toBeInTheDocument()
     expect(within(sections[2]).getByText('Declined')).toBeInTheDocument()
     expect(borrowingApi.getBorrowRequests).toHaveBeenCalledWith('restored', 'outgoing', 2, 'Completed')
+    expect(screen.getAllByRole('link', { name: 'Requests I received' })).toHaveLength(1)
+    await user.click(screen.getByRole('link', { name: 'Requests I received' }))
     expect(borrowingApi.getBorrowRequests).toHaveBeenCalledWith('restored', 'incoming', 1, 'Ongoing')
+    expect(screen.getAllByRole('link', { name: 'Requests I sent' })).toHaveLength(1)
   })
 
   it('offers a retry instead of showing endless loading after borrowing requests fail', async () => {
@@ -805,14 +808,13 @@ describe('item discovery and listing management', () => {
       if (direction === 'incoming') throw new Error('Network unavailable')
       return emptyPage
     })
-    const user = open('/borrowing')
+    const user = open('/borrowing?view=received')
 
     expect(await screen.findByText('Borrowing requests could not be loaded.')).toBeInTheDocument()
     expect(screen.queryByText('Loading requests…')).not.toBeInTheDocument()
     vi.mocked(borrowingApi.getBorrowRequests).mockResolvedValue(emptyPage)
     await user.click(screen.getByRole('button', { name: 'Try loading again' }))
-    expect(await screen.findByText('No sent ongoing requests.')).toBeInTheDocument()
-    expect(screen.getByText('No received ongoing requests.')).toBeInTheDocument()
+    expect(await screen.findByText('No ongoing requests.')).toBeInTheDocument()
   })
 
   it('shows a compact photo in a borrowing request when one exists', async () => {
@@ -828,7 +830,7 @@ describe('item discovery and listing management', () => {
     }
     vi.stubGlobal('URL', TestUrl)
     try {
-      open('/borrowing')
+      open('/borrowing?view=received')
       expect(await screen.findByRole('img', { name: 'Photo of Cordless drill' })).toHaveAttribute('src', 'blob:request-photo')
       expect(borrowingApi.getBorrowRequestPhoto).toHaveBeenCalledWith('restored', 'request-1')
     } finally {
@@ -848,7 +850,7 @@ describe('item discovery and listing management', () => {
       confirmed = true
       return { ...borrowRequest, status: 'Approved', transactionStatus: 'Reserved', ownerHandoverConfirmed: true }
     })
-    const user = open('/borrowing')
+    const user = open('/borrowing?view=received')
     await user.click(await screen.findByRole('button', { name: 'Confirm handover' }))
     expect(borrowingApi.changeBorrowRequest).toHaveBeenCalledWith('restored', 'request-1', 'handover/confirm-owner')
     expect(await screen.findByText(/Owner confirmed; waiting for borrower/)).toBeInTheDocument()
@@ -866,7 +868,7 @@ describe('item discovery and listing management', () => {
       reported = true
       return { ...borrowRequest, returnConditionReported: true }
     })
-    const user = open('/borrowing')
+    const user = open('/borrowing?view=received')
     await user.selectOptions(await screen.findByLabelText('Condition'), 'Fair')
     await user.type(screen.getByLabelText('Note (optional)'), 'Small scratch')
     await user.click(screen.getByRole('button', { name: 'Save condition report' }))

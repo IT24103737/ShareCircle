@@ -11,7 +11,8 @@ on the Day 3 item listing commit on `feature/item-listings`.
 3. Account B sends the request and opens **Borrowing requests** from the header.
    Pending and approved requests appear under **Ongoing requests**. Completed
    returns appear under **Completed requests**. Declined and cancelled requests
-   appear under **Closed requests**. Each section has sent and received lists.
+   appear under **Closed requests**. Use the **Requests I sent** and
+   **Requests I received** selector to switch between the two views.
 4. Account A opens **Borrowing requests** and approves or declines the incoming
    request. A second overlapping request cannot be approved while the first
    remains approved.
