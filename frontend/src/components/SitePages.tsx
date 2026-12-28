@@ -10,6 +10,7 @@ import type { AdminDashboard, AdminStatisticPage, MemberDashboard } from '../das
 import '../dashboard/dashboard.css'
 import './home-features.css'
 import { ModerationPanel } from '../dashboard/ModerationPanel'
+import { ItemHeader } from '../items/ItemPages'
 
 export function HomePage() {
   const { status } = useAuth()
@@ -135,13 +136,13 @@ function AccountLayout() {
   }
 
   return <div className="page account-page">
-    <header className="site-header">
-      <Brand />
-      <button className="button button-outline" type="button" onClick={logout} disabled={busy}>
-        <LogOut size={17} aria-hidden="true" /> {busy ? 'Logging out…' : 'Log out'}
-      </button>
-    </header>
+    <ItemHeader />
     <main className="account-layout">
+      <div className="account-toolbar">
+        <button className="button button-outline" type="button" onClick={logout} disabled={busy}>
+          <LogOut size={17} aria-hidden="true" /> {busy ? 'Logging out…' : 'Log out'}
+        </button>
+      </div>
       <FormMessages errors={errors} />
       <Outlet />
     </main>

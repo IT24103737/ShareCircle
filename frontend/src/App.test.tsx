@@ -412,6 +412,11 @@ describe('ShareCircle browser authentication', () => {
   it('shows the signed-in member activity summary', async () => {
     vi.mocked(api.refreshBrowserSession).mockResolvedValue({ accessToken: 'restored', accessTokenExpiresAt: expiresLater() })
     open('/dashboard')
+    await screen.findByRole('heading', { name: 'Welcome, Sam' })
+    const header = screen.getByRole('banner')
+    expect(within(header).getByRole('navigation', { name: 'Main navigation' })).toBeInTheDocument()
+    expect(within(header).getByRole('link', { name: 'Browse' })).toHaveAttribute('href', '/listings')
+    expect(screen.getByRole('button', { name: 'Log out' })).toBeInTheDocument()
     expect(await screen.findByText('Active listings')).toBeInTheDocument()
     expect(screen.getByRole('link', { name: '2 Active listings' })).toHaveAttribute('href', '/listings/mine')
     expect(screen.getByRole('link', { name: '1 Unread messages' })).toHaveAttribute('href', '/messages')

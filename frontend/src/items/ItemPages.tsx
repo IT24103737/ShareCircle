@@ -25,7 +25,7 @@ function label(value: string) {
   return value === 'LikeNew' ? 'Like new' : value
 }
 
-function ItemHeader() {
+export function ItemHeader() {
   const { status } = useAuth()
   const { borrowingUnread, donationsUnread, exchangesUnread, messagesUnread } = useNotifications()
   const [menuOpen, setMenuOpen] = useState(false)
