@@ -25,6 +25,12 @@ function pageParameter(group: BorrowRequestGroup, direction: RequestDirection) {
   return `${group.toLowerCase()}${direction === 'outgoing' ? 'Sent' : 'Received'}Page`
 }
 
+function belongsToGroup(request: BorrowRequest, group: BorrowRequestGroup) {
+  if (group === 'Ongoing') return request.status === 'Pending' || request.status === 'Approved'
+  if (group === 'Completed') return request.status === 'Completed'
+  return request.status === 'Declined' || request.status === 'Cancelled'
+}
+
 export function BorrowingPage() {
   const { accessToken } = useAuth()
   const { revision } = useNotifications()
@@ -46,6 +52,10 @@ export function BorrowingPage() {
       void getBorrowRequests(accessToken, direction,
         pageFrom(searchParams.get(pageParameter(group, direction))), group).then(result => {
         if (active) {
+          if (!result.items.every(item => belongsToGroup(item, group))) {
+            setLoadError('Borrowing requests came from an outdated API. Restart the API and try again.')
+            return
+          }
           setPage(result)
           setLoadError('')
         }
@@ -247,15 +257,15 @@ function RequestCard({ request, direction, busy, act, reportCondition }: {
         <button className="button button-primary" type="button" disabled={busy} onClick={() => { void act(request.id, 'handover/confirm-receipt') }}>Confirm receipt</button>}
       {direction === 'incoming' && request.status === 'Approved' && request.transactionStatus === 'Reserved' && request.ownerHandoverConfirmed &&
         <button className="button button-outline" type="button" onClick={() => { void showQr('handover') }}>Show handover QR</button>}
-      {direction === 'outgoing' && request.transactionStatus === 'Active' &&
+      {direction === 'outgoing' && request.status === 'Approved' && request.transactionStatus === 'Active' &&
         <button className="button button-primary" type="button" disabled={busy} onClick={() => { void act(request.id, 'return/request') }}>Start return</button>}
-      {direction === 'outgoing' && request.transactionStatus === 'ReturnPending' &&
+      {direction === 'outgoing' && request.status === 'Approved' && request.transactionStatus === 'ReturnPending' &&
         <button className="button button-outline" type="button" onClick={() => { void showQr('return') }}>Show return QR</button>}
-      {direction === 'incoming' && request.transactionStatus === 'ReturnPending' &&
+      {direction === 'incoming' && request.status === 'Approved' && request.transactionStatus === 'ReturnPending' &&
         <button className="button button-primary" type="button" disabled={busy} onClick={() => { void act(request.id, 'return/confirm') }}>Confirm return</button>}
       {(request.status === 'Pending' || (request.status === 'Approved' && request.transactionStatus === 'Reserved')) && <button className="text-link" type="button" disabled={busy} onClick={() => { void act(request.id, 'cancel') }}>Cancel request</button>}
     </div>
-    {request.transactionStatus === 'Completed' && !(direction === 'incoming' ? request.returnConditionReported : request.borrowerReturnConditionReported) &&
+    {request.status === 'Completed' && request.transactionStatus === 'Completed' && !(direction === 'incoming' ? request.returnConditionReported : request.borrowerReturnConditionReported) &&
       <form className="return-condition-form" onSubmit={submitCondition}>
         <h4>Report condition after return</h4>
         <p>Your {direction === 'incoming' ? 'owner' : 'borrower'} reported assessment will appear publicly in the item's history.</p>

@@ -816,6 +816,19 @@ describe('item discovery and listing management', () => {
     expect(await screen.findByText('No ongoing requests.')).toBeInTheDocument()
   })
 
+  it('rejects requests from an API that ignores the selected status group', async () => {
+    vi.mocked(api.refreshBrowserSession).mockResolvedValue({ accessToken: 'restored', accessTokenExpiresAt: expiresLater() })
+    vi.mocked(borrowingApi.getBorrowRequests).mockResolvedValue({
+      items: [{ ...borrowRequest, status: 'Approved', transactionStatus: 'Active' }],
+      page: 1, pageSize: 20, totalCount: 1,
+    })
+    open('/borrowing?group=closed')
+
+    expect(await screen.findByText('Borrowing requests came from an outdated API. Restart the API and try again.')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Start return' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('region', { name: 'Closed requests' })).not.toBeInTheDocument()
+  })
+
   it('shows a compact photo in a borrowing request when one exists', async () => {
     vi.mocked(api.refreshBrowserSession).mockResolvedValue({ accessToken: 'restored', accessTokenExpiresAt: expiresLater() })
     vi.mocked(borrowingApi.getBorrowRequests).mockImplementation(async (_token, direction, _page, group) => {
