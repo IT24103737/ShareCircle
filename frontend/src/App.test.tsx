@@ -775,7 +775,7 @@ describe('item discovery and listing management', () => {
     expect(await screen.findByText('Approved')).toBeInTheDocument()
   })
 
-  it('shows ongoing, completed, and closed borrowing requests in separate ordered sections', async () => {
+  it('switches borrowing status under either request direction', async () => {
     vi.mocked(api.refreshBrowserSession).mockResolvedValue({ accessToken: 'restored', accessTokenExpiresAt: expiresLater() })
     vi.mocked(borrowingApi.getBorrowRequests).mockImplementation(async (_token, direction, _page, group) => {
       const items = direction !== 'outgoing' ? [] : group === 'Ongoing' ? [borrowRequest]
@@ -786,18 +786,17 @@ describe('item discovery and listing management', () => {
     })
     const user = open('/borrowing?completedSentPage=2')
 
-    await screen.findByText('Declined')
-    const sections = screen.getAllByRole('region', { name: /requests$/i })
-    expect(sections.map(section => section.getAttribute('aria-label'))).toEqual([
-      'Ongoing requests', 'Completed requests', 'Closed requests',
-    ])
-    expect(within(sections[0]).getByText('Pending')).toBeInTheDocument()
-    expect(within(sections[1]).getByText('Completed')).toBeInTheDocument()
-    expect(within(sections[2]).getByText('Declined')).toBeInTheDocument()
+    await waitFor(() => expect(within(screen.getByRole('region', { name: 'Ongoing requests' })).getByText('Pending')).toBeInTheDocument())
+    expect(screen.getByRole('navigation', { name: 'Request status' })).toHaveTextContent('OngoingCompletedClosed')
+    expect(screen.queryByRole('region', { name: 'Completed requests' })).not.toBeInTheDocument()
+    await user.click(screen.getByRole('link', { name: 'Completed' }))
+    await waitFor(() => expect(within(screen.getByRole('region', { name: 'Completed requests' })).getByText('Completed')).toBeInTheDocument())
     expect(borrowingApi.getBorrowRequests).toHaveBeenCalledWith('restored', 'outgoing', 2, 'Completed')
+    await user.click(screen.getByRole('link', { name: 'Closed' }))
+    await waitFor(() => expect(within(screen.getByRole('region', { name: 'Closed requests' })).getByText('Declined')).toBeInTheDocument())
     expect(screen.getAllByRole('link', { name: 'Requests I received' })).toHaveLength(1)
     await user.click(screen.getByRole('link', { name: 'Requests I received' }))
-    expect(borrowingApi.getBorrowRequests).toHaveBeenCalledWith('restored', 'incoming', 1, 'Ongoing')
+    expect(borrowingApi.getBorrowRequests).toHaveBeenCalledWith('restored', 'incoming', 1, 'Closed')
     expect(screen.getAllByRole('link', { name: 'Requests I sent' })).toHaveLength(1)
   })
 
@@ -868,7 +867,7 @@ describe('item discovery and listing management', () => {
       reported = true
       return { ...borrowRequest, returnConditionReported: true }
     })
-    const user = open('/borrowing?view=received')
+    const user = open('/borrowing?view=received&group=completed')
     await user.selectOptions(await screen.findByLabelText('Condition'), 'Fair')
     await user.type(screen.getByLabelText('Note (optional)'), 'Small scratch')
     await user.click(screen.getByRole('button', { name: 'Save condition report' }))
@@ -888,7 +887,7 @@ describe('item discovery and listing management', () => {
       reported = true
       return { ...borrowRequest, borrowerReturnConditionReported: true }
     })
-    const user = open('/borrowing')
+    const user = open('/borrowing?group=completed')
     await user.selectOptions(await screen.findByLabelText('Condition'), 'Good')
     await user.click(screen.getByRole('button', { name: 'Save condition report' }))
     expect(borrowingApi.recordReturnCondition).toHaveBeenCalledWith('restored', 'request-1', 'Good', '', 'borrower')

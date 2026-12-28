@@ -12,7 +12,9 @@ on the Day 3 item listing commit on `feature/item-listings`.
    Pending and approved requests appear under **Ongoing requests**. Completed
    returns appear under **Completed requests**. Declined and cancelled requests
    appear under **Closed requests**. Use the **Requests I sent** and
-   **Requests I received** selector to switch between the two views.
+   **Requests I received** selector to switch between the two views. Under
+   either view, choose **Ongoing**, **Completed**, or **Closed** to see that
+   category's requests.
 4. Account A opens **Borrowing requests** and approves or declines the incoming
    request. A second overlapping request cannot be approved while the first
    remains approved.

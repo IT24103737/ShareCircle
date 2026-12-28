@@ -31,7 +31,8 @@ export function BorrowingPage() {
   const [searchParams] = useSearchParams()
   const query = searchParams.toString()
   const direction: RequestDirection = searchParams.get('view') === 'received' ? 'incoming' : 'outgoing'
-  const [pages, setPages] = useState<Partial<Record<BorrowRequestGroup, BorrowRequestPage>>>({})
+  const group = requestGroups.find(item => item.toLowerCase() === searchParams.get('group')?.toLowerCase()) ?? 'Ongoing'
+  const [page, setPage] = useState<BorrowRequestPage | null>(null)
   const [loadError, setLoadError] = useState('')
   const [retryCount, setRetryCount] = useState(0)
   const [error, setError] = useState('')
@@ -40,29 +41,26 @@ export function BorrowingPage() {
   useEffect(() => {
     let active = true
     if (accessToken) {
-      setPages({})
+      setPage(null)
       setLoadError('')
-      void Promise.all(requestGroups.map(async group => ({
-        group,
-        result: await getBorrowRequests(accessToken, direction,
-          pageFrom(searchParams.get(pageParameter(group, direction))), group),
-      }))).then(results => {
+      void getBorrowRequests(accessToken, direction,
+        pageFrom(searchParams.get(pageParameter(group, direction))), group).then(result => {
         if (active) {
-          setPages(Object.fromEntries(results.map(({ group, result }) => [group, result])) as Record<BorrowRequestGroup, BorrowRequestPage>)
+          setPage(result)
           setLoadError('')
         }
       }, (cause) => {
         if (active) {
-          setPages({})
+          setPage(null)
           setLoadError(readAuthError(cause, 'Borrowing requests could not be loaded.').messages.join(' '))
         }
       })
     }
     return () => { active = false }
-  }, [accessToken, direction, query, revision, retryCount, searchParams])
+  }, [accessToken, direction, group, query, revision, retryCount, searchParams])
 
   function retryLoad() {
-    setPages({})
+    setPage(null)
     setLoadError('')
     setRetryCount(count => count + 1)
   }
@@ -93,9 +91,9 @@ export function BorrowingPage() {
     } finally { setBusyId(null) }
   }
 
-  function pageHref(group: BorrowRequestGroup, direction: RequestDirection, page: number) {
+  function pageHref(nextPage: number) {
     const next = new URLSearchParams(searchParams)
-    next.set(pageParameter(group, direction), String(page))
+    next.set(pageParameter(group, direction), String(nextPage))
     return `/borrowing?${next}`
   }
 
@@ -105,16 +103,21 @@ export function BorrowingPage() {
     return `/borrowing?${next}`
   }
 
-  function section(group: BorrowRequestGroup) {
-    const page = pages[group]
-    return <section key={group} className="borrowing-section" aria-label={`${group} requests`}>
+  function groupHref(nextGroup: BorrowRequestGroup) {
+    const next = new URLSearchParams(searchParams)
+    next.set('group', nextGroup.toLowerCase())
+    return `/borrowing?${next}`
+  }
+
+  function section() {
+    return <section className="borrowing-section" aria-label={`${group} requests`}>
       <h2>{group} requests</h2>
       {!page && <p role="status">Loading requests…</p>}
       {page && (page.items.length ? <div className="borrowing-grid">{page.items.map((item) =>
         <RequestCard key={item.id} request={item} direction={direction} busy={busyId === item.id} act={act} reportCondition={reportCondition} />)}</div>
         : <p className="listing-empty">No {group.toLowerCase()} requests.</p>)}
       {page && <PageNav current={page.page} total={page.totalCount} pageSize={page.pageSize}
-        href={(next) => pageHref(group, direction, next)} />}
+        href={pageHref} />}
     </section>
   }
 
@@ -124,10 +127,13 @@ export function BorrowingPage() {
       <Link to={viewHref('sent')} aria-current={direction === 'outgoing' ? 'page' : undefined}>Requests I sent</Link>
       <Link to={viewHref('received')} aria-current={direction === 'incoming' ? 'page' : undefined}>Requests I received</Link>
     </nav>
+    <nav className="borrowing-group-switch" aria-label="Request status">
+      {requestGroups.map(item => <Link key={item} to={groupHref(item)} aria-current={group === item ? 'page' : undefined}>{item}</Link>)}
+    </nav>
     {error && <FormMessages errors={[error]} />}
     {loadError ? <div className="borrowing-load-error"><FormMessages errors={[loadError]} />
       <button className="button button-outline" type="button" onClick={retryLoad}>Try loading again</button></div>
-      : <>{requestGroups.map(section)}</>}
+      : section()}
   </ItemShell>
 }
 
