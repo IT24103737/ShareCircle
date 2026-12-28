@@ -1,5 +1,5 @@
 .hero-browse-link { display: flex; width: max-content; margin-top: 19px; }
-.dashboard-listings { display: flex; flex-wrap: wrap; align-items: center; gap: 16px 22px; margin-top: 26px; }
+.dashboard-actions { margin-top: 26px; }
 
 .items-layout { padding: 42px 0 80px; }
 .info-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; }

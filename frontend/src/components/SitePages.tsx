@@ -137,12 +137,12 @@ function AccountLayout() {
 
   return <div className="page account-page">
     <ItemHeader />
+    <div className="account-toolbar">
+      <button className="button button-outline" type="button" onClick={logout} disabled={busy}>
+        <LogOut size={17} aria-hidden="true" /> {busy ? 'Logging out…' : 'Log out'}
+      </button>
+    </div>
     <main className="account-layout">
-      <div className="account-toolbar">
-        <button className="button button-outline" type="button" onClick={logout} disabled={busy}>
-          <LogOut size={17} aria-hidden="true" /> {busy ? 'Logging out…' : 'Log out'}
-        </button>
-      </div>
       <FormMessages errors={errors} />
       <Outlet />
     </main>
@@ -200,7 +200,7 @@ export function DashboardPage() {
         <Link className="dashboard-tile" to="/exchanges"><strong>{summary.completedExchanges}</strong>{' '}<span>Completed exchanges</span></Link>
       </div>
     </section>}
-    <div className="dashboard-listings"><Link className="button button-primary" to="/listings/new">List an item <ArrowRight size={17} aria-hidden="true" /></Link><Link className="text-link" to="/listings/mine">Manage my listings</Link><Link className="text-link" to="/borrowing">Borrowing requests</Link><Link className="text-link" to="/donations">Donation requests</Link><Link className="text-link" to="/exchanges">Exchange requests</Link><Link className="text-link" to="/messages">Messages</Link><Link className="text-link" to="/wishlist">My wishlist</Link><Link className="text-link" to="/profile/edit">Edit public profile</Link><Link className="text-link" to="/listings">Browse community items</Link></div>
+    <div className="dashboard-actions"><Link className="button button-primary" to="/listings/new">List an item <ArrowRight size={17} aria-hidden="true" /></Link></div>
   </>
 }
 

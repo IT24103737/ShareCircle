@@ -416,7 +416,7 @@ describe('ShareCircle browser authentication', () => {
     const header = screen.getByRole('banner')
     expect(within(header).getByRole('navigation', { name: 'Main navigation' })).toBeInTheDocument()
     expect(within(header).getByRole('link', { name: 'Browse' })).toHaveAttribute('href', '/listings')
-    expect(screen.getByRole('button', { name: 'Log out' })).toBeInTheDocument()
+    expect(header.nextElementSibling).toContainElement(screen.getByRole('button', { name: 'Log out' }))
     expect(await screen.findByText('Active listings')).toBeInTheDocument()
     expect(screen.getByRole('link', { name: '2 Active listings' })).toHaveAttribute('href', '/listings/mine')
     expect(screen.getByRole('link', { name: '1 Unread messages' })).toHaveAttribute('href', '/messages')
@@ -424,6 +424,8 @@ describe('ShareCircle browser authentication', () => {
     expect(screen.getByRole('link', { name: '2 Completed borrows' })).toHaveAttribute('href', '/borrowing')
     expect(screen.getByRole('link', { name: '1 Completed donations' })).toHaveAttribute('href', '/donations')
     expect(screen.getByRole('link', { name: '1 Completed exchanges' })).toHaveAttribute('href', '/exchanges')
+    expect(screen.getByRole('link', { name: 'List an item' })).toHaveAttribute('href', '/listings/new')
+    expect(screen.queryByRole('link', { name: 'Manage my listings' })).not.toBeInTheDocument()
     expect(dashboardApi.getMemberDashboard).toHaveBeenCalledWith('restored')
   })
 
