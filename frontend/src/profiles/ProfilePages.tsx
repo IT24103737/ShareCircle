@@ -20,6 +20,8 @@ export function PublicProfilePage() {
   const page = Number.isSafeInteger(pageValue) && pageValue > 0 ? pageValue : 1
   const [profile, setProfile] = useState<PublicProfile | null>(null)
   const [listings, setListings] = useState<ListingPage | null>(null)
+  const [listingsError, setListingsError] = useState('')
+  const [listingsRetry, setListingsRetry] = useState(0)
   const [error, setError] = useState('')
   const [reviews, setReviews] = useState<ReviewPage | null>(null)
   const [opportunities, setOpportunities] = useState<ReviewOpportunity[]>([])
@@ -72,11 +74,11 @@ export function PublicProfilePage() {
   useEffect(() => {
     let active = true
     if (id) void getListings(new URLSearchParams({ ownerId: id, page: String(page) })).then(
-      (result) => { if (active) setListings(result) },
-      () => { if (active) setListings(null) },
+      (result) => { if (active) { setListings(result); setListingsError('') } },
+      () => { if (active) setListingsError('Public listings could not be loaded.') },
     )
     return () => { active = false }
-  }, [id, page])
+  }, [id, page, listingsRetry])
 
   return <ItemShell>
     <Link className="text-link" to="/listings"><ArrowLeft size={16} aria-hidden="true" /> Back to listings</Link>
@@ -98,9 +100,11 @@ export function PublicProfilePage() {
         </div>
       </section>
       <div className="public-profile-listing-title"><h2>Public listings</h2><span>{profile.publicListingCount} {profile.publicListingCount === 1 ? 'item' : 'items'}</span></div>
-      {!listings && <p role="status">Loading listings…</p>}
-      {listings && (listings.items.length ? <div className="listing-grid">{listings.items.map((item) => <ListingCard key={item.id} listing={item} />)}</div> : <p className="listing-empty">No public listings yet.</p>)}
-      {listings && <PageNav current={listings.page} total={listings.totalCount} pageSize={listings.pageSize} href={(next) => `/members/${profile.userId}?page=${next}`} />}
+      {listingsError ? <div className="public-profile-load-error"><FormMessages errors={[listingsError]} />
+        <button className="button button-outline" type="button" onClick={() => { setListings(null); setListingsError(''); setListingsRetry(value => value + 1) }}>Try loading again</button></div>
+        : !listings && <p role="status">Loading listings…</p>}
+      {listings && !listingsError && (listings.items.length ? <div className="listing-grid">{listings.items.map((item) => <ListingCard key={item.id} listing={item} />)}</div> : <p className="listing-empty">No public listings yet.</p>)}
+      {listings && !listingsError && <PageNav current={listings.page} total={listings.totalCount} pageSize={listings.pageSize} href={(next) => `/members/${profile.userId}?page=${next}`} />}
       <section className="public-profile-reviews"><h2>Member reviews</h2>
         {reviews && <p>{reviews.totalCount} {reviews.totalCount === 1 ? 'review' : 'reviews'}{reviews.averageRating !== null ? ` · ${reviews.averageRating.toFixed(1)} out of 5` : ''}</p>}
         {reviews?.items.map(review => <article className="public-profile-review" key={review.id}>

@@ -26,6 +26,8 @@ export function CommunityRequestsPage() {
   const [myOffers, setMyOffers] = useState<CommunityOffer[]>([])
   const [offerFor, setOfferFor] = useState<string | null>(returningRequestId)
   const [error, setError] = useState('')
+  const [publicLoadError, setPublicLoadError] = useState('')
+  const [publicRetry, setPublicRetry] = useState(0)
   const [notice, setNotice] = useState('')
   const [busy, setBusy] = useState(false)
 
@@ -38,11 +40,11 @@ export function CommunityRequestsPage() {
   useEffect(() => {
     let active = true
     void getCommunityRequests(new URLSearchParams(queryKey)).then(
-      result => { if (active) setPublicRequests(result) },
-      () => { if (active) setError('Community requests could not be loaded.') },
+      result => { if (active) { setPublicRequests(result); setPublicLoadError('') } },
+      () => { if (active) setPublicLoadError('Community requests could not be loaded.') },
     )
     return () => { active = false }
-  }, [queryKey])
+  }, [queryKey, publicRetry])
 
   useEffect(() => {
     let active = true
@@ -157,8 +159,10 @@ export function CommunityRequestsPage() {
       <button className="button button-primary" type="submit">Apply filters</button>
     </form>
     <section className="community-section" aria-labelledby="open-needs"><div className="community-section-header"><p className="eyebrow">Community board</p><h2 id="open-needs">Open requests</h2><p>See what neighbors are looking for and offer an item you can share.</p></div>
-      {!publicRequests && <p role="status">Loading community requests…</p>}
-      {publicRequests && (publicRequests.items.length ? <div className="community-grid">{publicRequests.items.map(item => <article className="community-card" key={item.id}>
+      {publicLoadError ? <div className="community-load-error"><FormMessages errors={[publicLoadError]} />
+        <button className="button button-outline" type="button" onClick={() => { setPublicRequests(null); setPublicLoadError(''); setPublicRetry(value => value + 1) }}>Try loading again</button></div>
+        : !publicRequests && <p role="status">Loading community requests…</p>}
+      {publicRequests && !publicLoadError && (publicRequests.items.length ? <div className="community-grid">{publicRequests.items.map(item => <article className="community-card" key={item.id}>
         <span className="listing-pill">{item.categoryName}</span><h3>{item.title}</h3><p>{item.description}</p>
         <div className="community-card-foot"><span><MapPin size={15} aria-hidden="true" /> {item.city}</span><Link className="text-link" to={`/members/${item.requesterId}`}>{item.requesterName}</Link></div>
         {status === 'authenticated' && profile?.userId !== item.requesterId && <div className="community-offer">
@@ -171,7 +175,7 @@ export function CommunityRequestsPage() {
           </form> : <button className="text-link" type="button" onClick={() => setOfferFor(item.id)}>Offer an item</button>}
         </div>}
       </article>)}</div> : <p className="listing-empty">No open requests match these filters.</p>)}
-      {publicRequests && <PageNav current={publicRequests.page} total={publicRequests.totalCount} pageSize={publicRequests.pageSize} href={pageHref} />}
+      {publicRequests && !publicLoadError && <PageNav current={publicRequests.page} total={publicRequests.totalCount} pageSize={publicRequests.pageSize} href={pageHref} ariaLabel="Community request pages" />}
     </section>
     {status === 'authenticated' && <section className="community-section" aria-labelledby="my-offers"><div className="community-section-header"><p className="eyebrow">Items you offered</p><h2 id="my-offers">Your open offers</h2><p>Follow up on items you have offered to other members.</p></div>
       {myOffers.length ? <div className="community-grid">{myOffers.map(offer => <article className="community-card" key={offer.id}>

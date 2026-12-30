@@ -1,11 +1,16 @@
 # ShareCircle - Database Design
 
+This is the original conceptual model, including proposals that were not built.
+For the implemented schema, use the EF Core entity configurations and migrations
+in `backend/ShareCircle.Infrastructure/Persistence` as the source of truth.
+
 ## Database Technology
 
 - Database: PostgreSQL 17
 - ORM: Entity Framework Core
 - Primary Keys: UUID
-- Naming Convention: snake_case
+- Naming Convention: EF Core and ASP.NET Core Identity table and column names;
+  the implemented schema does not use snake_case throughout
 - Timestamps: UTC
 - Local Environment: Docker Compose
 
@@ -89,22 +94,19 @@ and its supporting database tables.
   existing transaction data where possible.
 - Use database transactions for critical operations.
 
-## Current Status
+## Implemented schema checkpoint
 
-PostgreSQL is running successfully through Docker Compose.
+EF Core migrations now include Identity and verification, refresh sessions,
+the item catalog and wishlist, borrowing transactions, donation and exchange
+requests, notifications, private messages, reviews, moderation actions,
+community requests and offers, and return condition reports. The implemented
+item tables are `ItemCategories`, `ItemListings`, `ListingPhotos`, and
+`WishlistEntries`. `ListingPhotos` stores one sanitized PNG cover photo per
+listing. Public display name, bio, and city are optional fields on `AspNetUsers`,
+separate from registration name, email, and phone.
 
-The authentication and initial item catalog schemas are implemented with EF Core
-migrations. The current item tables are `ItemCategories`, `ItemListings`,
-`ListingPhotos`, and `WishlistEntries`. The last two tables use a listing ID
-foreign key and a composite `(UserId, ListingId)` key respectively.
-
-`AspNetUsers` also has optional public display name, bio, and city fields.
-These are separate from registration name, email, and phone details.
-
-The logical tables above describe later milestones as well. The current
-`ListingPhotos` table stores one sanitized PNG cover photo per listing in
-PostgreSQL. Availability calendars, transactions, and public profiles remain
-planned. See [Item Listings and Wishlist](../item-listings.md) for the current API.
-
-This document represents the initial logical design and
-will be refined during development.
+The conceptual tables `ItemAvailability`, `ItemImages`, `Reports`,
+`ConditionImages`, and several other names above do not describe existing
+tables. Calendar UI, report intake, and condition photos remain outside the
+current local demo. See the [API endpoint map](../api-reference.md) and the
+current migrations for the implemented design.

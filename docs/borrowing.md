@@ -76,10 +76,11 @@ the borrower confirms receipt. Completing a return changes the request to
 Completed, releasing the date reservation. Borrowing handover and return can
 also be confirmed with [short-lived QR codes](qr-handover.md).
 
-The listing's stored Available setting remains unchanged during a loan so
-non-overlapping future dates can still be requested. The API reports `isOnLoan`
-from a borrowing transaction once the owner confirms handover, including its
-Active and ReturnPending stages. **My listings** and the
+The listing's stored Available setting remains unchanged during a loan, but
+the API rejects new borrowing requests and approvals while the item is physically
+on loan or its return is pending, even for future non-overlapping dates. The API
+reports `isOnLoan` from a borrowing transaction once the owner confirms handover,
+including its Active and ReturnPending stages. **My listings** and the
 public item detail show **On loan** while the item is out. The public
 availability filter excludes it from **Available** results until return is
 confirmed; it appears in **Unavailable** results during that period.

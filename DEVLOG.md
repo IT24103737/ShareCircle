@@ -1,5 +1,44 @@
 # ShareCircle - Development Log
 
+## Day 7 - Private Demo Deployment Preparation
+
+The first release target is a private portfolio demo with prepared test
+accounts. The API now serves the built React app on the same origin, exposes
+health endpoints, accepts forwarded headers only from configured proxy IPs,
+and requires a persistent Data Protection key ring encrypted with a mounted
+certificate. Production registration is closed while SMS delivery remains
+development-only. A separate one-time tool provisions verified test accounts.
+
+The [deployment guide](docs/deployment.md) covers packaging, production
+settings, migrations, account setup, and smoke checks. Hosting, a domain,
+host-level access control, a backup and restore check, and the real-phone
+visual pass remain before launch.
+
+Release-mode checks passed: 125 backend integration tests, 44 backend unit
+tests, 61 frontend tests, frontend lint and build, and npm and NuGet dependency
+audits. The API and frontend release artifact was assembled locally.
+
+## Day 6 - Local Demo Quality Review
+
+Days 3–6 added public discovery and listings, borrowing with reservations and
+QR handover and return, donations, exchanges, messaging, notifications,
+reviews, wishlist, community needs and offers, member and administrator
+dashboards, moderation, trust scores, sharing-impact counts, and item history.
+The current implemented scope is summarized in the [README](README.md) and
+[API endpoint map](docs/api-reference.md).
+
+Recent interaction fixes unified the dashboard's top navigation, grouped
+borrowing requests by progress, and corrected stale-API feedback. This review
+batch fixes endless loading after donation, exchange, community request, and
+public member listing reads fail. Request pagination now has clearer labels.
+The frontend lint and production build passed with 60 frontend tests. The 44
+backend unit tests passed. The last pushed GitHub CI workflow before this
+batch was #96 and passed; this batch has not rerun PostgreSQL integration tests.
+
+The [quality review checklist](docs/quality-review.md) records the remaining
+browser, real-phone, accessibility, security, and deployment checks. Public
+signup remains local-demo only while email and SMS use development delivery.
+
 ## Day 2 - Authentication and User Management
 
 Implemented registration, email and phone verification, protected onboarding,

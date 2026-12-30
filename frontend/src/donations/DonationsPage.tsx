@@ -23,21 +23,32 @@ export function DonationsPage() {
   const incomingPage = pageFrom(searchParams.get('incomingPage'))
   const [outgoing, setOutgoing] = useState<DonationRequestPage | null>(null)
   const [incoming, setIncoming] = useState<DonationRequestPage | null>(null)
+  const [loadError, setLoadError] = useState('')
+  const [retryCount, setRetryCount] = useState(0)
   const [error, setError] = useState('')
   const [busyId, setBusyId] = useState<string | null>(null)
 
   useEffect(() => {
     let active = true
-    if (accessToken) void Promise.all([
-      getDonationRequests(accessToken, 'outgoing', outgoingPage),
-      getDonationRequests(accessToken, 'incoming', incomingPage),
-    ]).then(([sent, received]) => {
-      if (active) { setOutgoing(sent); setIncoming(received); setError('') }
-    }, (cause) => {
-      if (active) setError(readAuthError(cause, 'Donation requests could not be loaded.').messages.join(' '))
-    })
+    if (accessToken) {
+      setOutgoing(null)
+      setIncoming(null)
+      setLoadError('')
+      void Promise.all([
+        getDonationRequests(accessToken, 'outgoing', outgoingPage),
+        getDonationRequests(accessToken, 'incoming', incomingPage),
+      ]).then(([sent, received]) => {
+        if (active) { setOutgoing(sent); setIncoming(received); setLoadError('') }
+      }, (cause) => {
+        if (active) setLoadError(readAuthError(cause, 'Donation requests could not be loaded.').messages.join(' '))
+      })
+    }
     return () => { active = false }
-  }, [accessToken, outgoingPage, incomingPage, revision])
+  }, [accessToken, outgoingPage, incomingPage, revision, retryCount])
+
+  function retryLoad() {
+    setRetryCount(count => count + 1)
+  }
 
   async function act(id: string, action: DonationAction) {
     if (!accessToken) return
@@ -45,12 +56,7 @@ export function DonationsPage() {
     setError('')
     try {
       await changeDonationRequest(accessToken, id, action)
-      const [sent, received] = await Promise.all([
-        getDonationRequests(accessToken, 'outgoing', outgoingPage),
-        getDonationRequests(accessToken, 'incoming', incomingPage),
-      ])
-      setOutgoing(sent)
-      setIncoming(received)
+      setRetryCount(count => count + 1)
     } catch (cause) {
       setError(readAuthError(cause, 'Could not update the donation request.').messages.join(' '))
     } finally {
@@ -72,15 +78,16 @@ export function DonationsPage() {
         <DonationCard key={item.id} request={item} direction={direction} busy={busyId === item.id} act={act} />)}</div>
         : <p className="listing-empty">No {direction === 'outgoing' ? 'sent' : 'received'} donation requests yet.</p>)}
       {page && <PageNav current={page.page} total={page.totalCount} pageSize={page.pageSize}
-        href={(next) => pageHref(direction, next)} />}
+        href={(next) => pageHref(direction, next)} ariaLabel={`${title} pages`} />}
     </section>
   }
 
   return <ItemShell>
     <div className="items-heading"><div><p className="eyebrow">Donations</p><h1>Donation requests</h1><p>Offer an item to one neighbor, then confirm handover together.</p></div><Link className="button button-outline" to="/listings?listingType=Donate">Browse donations <ArrowRight size={17} aria-hidden="true" /></Link></div>
     {error && <FormMessages errors={[error]} />}
-    {section('Requests I sent', outgoing, 'outgoing')}
-    {section('Requests I received', incoming, 'incoming')}
+    {loadError ? <div className="borrowing-load-error"><FormMessages errors={[loadError]} />
+      <button className="button button-outline" type="button" onClick={retryLoad}>Try loading again</button></div>
+      : <>{section('Requests I sent', outgoing, 'outgoing')}{section('Requests I received', incoming, 'incoming')}</>}
   </ItemShell>
 }
 

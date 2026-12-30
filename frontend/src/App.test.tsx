@@ -218,6 +218,22 @@ beforeEach(() => {
 })
 
 describe('ShareCircle browser authentication', () => {
+  it('keeps registration closed in the private production demo', async () => {
+    vi.stubEnv('PROD', true)
+    try {
+      const user = open('/')
+      const demoLink = await screen.findByRole('link', { name: 'Log in to demo' })
+      expect(demoLink).toHaveAttribute('href', '/login')
+      expect(screen.queryByRole('link', { name: 'Join ShareCircle' })).not.toBeInTheDocument()
+
+      await user.click(demoLink)
+      expect(await screen.findByRole('heading', { name: 'Welcome back' })).toBeInTheDocument()
+      expect(screen.queryByRole('link', { name: 'Create an account' })).not.toBeInTheDocument()
+    } finally {
+      vi.unstubAllEnvs()
+    }
+  })
+
   it('marks the current section in the shared navigation', async () => {
     vi.mocked(api.refreshBrowserSession).mockResolvedValue({ accessToken: 'restored', accessTokenExpiresAt: expiresLater() })
     const user = open('/community-requests')
@@ -235,6 +251,15 @@ describe('ShareCircle browser authentication', () => {
     open('/community-requests')
     expect(await screen.findByText('No open requests match these filters.')).toBeInTheDocument()
     expect(screen.getByRole('link', { name: 'Log in to post an item request' })).toHaveAttribute('href', '/login')
+  })
+
+  it('retries community requests after a failed read', async () => {
+    vi.mocked(communityApi.getCommunityRequests).mockRejectedValueOnce(new Error('Network unavailable'))
+    const user = open('/community-requests')
+    expect(await screen.findByText('Community requests could not be loaded.')).toBeInTheDocument()
+    expect(screen.queryByText('Loading community requests…')).not.toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Try loading again' }))
+    expect(await screen.findByText('No open requests match these filters.')).toBeInTheDocument()
   })
 
   it('separates community requests, personal activity, and the new request form', async () => {
@@ -721,6 +746,16 @@ describe('item discovery and listing management', () => {
     expect(vi.mocked(itemsApi.getListings).mock.lastCall?.[0].get('ownerId')).toBe('neighbor')
   })
 
+  it('retries public listings on a member profile after a failed read', async () => {
+    vi.mocked(itemsApi.getListings).mockRejectedValueOnce(new Error('Network unavailable'))
+    const user = open('/members/neighbor')
+    expect(await screen.findByText('Public listings could not be loaded.')).toBeInTheDocument()
+    expect(screen.queryByText('Loading listings…')).not.toBeInTheDocument()
+    vi.mocked(itemsApi.getListings).mockResolvedValue({ items: [], page: 1, pageSize: 20, totalCount: 0 })
+    await user.click(screen.getByRole('button', { name: 'Try loading again' }))
+    expect(await screen.findByText('No public listings yet.')).toBeInTheDocument()
+  })
+
   it('lets a member review a completed handover on the other member profile', async () => {
     vi.mocked(api.refreshBrowserSession).mockResolvedValue({ accessToken: 'restored', accessTokenExpiresAt: expiresLater() })
     vi.mocked(profilesApi.getReviewOpportunities).mockResolvedValue([{ transactionType: 'Donation', transactionId: 'handover-1', reviewedUserId: 'neighbor', memberName: 'Community Maker', itemTitle: 'Cordless drill' }])
@@ -944,6 +979,22 @@ describe('item discovery and listing management', () => {
     expect(await screen.findByText('Owner confirmed; waiting for recipient')).toBeInTheDocument()
   })
 
+  it('retries donation requests without leaving endless loading after a read failure', async () => {
+    vi.mocked(api.refreshBrowserSession).mockResolvedValue({ accessToken: 'restored', accessTokenExpiresAt: expiresLater() })
+    const emptyPage = { items: [], page: 1, pageSize: 20, totalCount: 0 }
+    vi.mocked(donationsApi.getDonationRequests).mockImplementation(async (_token, direction) => {
+      if (direction === 'incoming') throw new Error('Network unavailable')
+      return emptyPage
+    })
+    const user = open('/donations')
+
+    expect(await screen.findByText('Donation requests could not be loaded.')).toBeInTheDocument()
+    expect(screen.queryByText('Loading requests…')).not.toBeInTheDocument()
+    vi.mocked(donationsApi.getDonationRequests).mockResolvedValue(emptyPage)
+    await user.click(screen.getByRole('button', { name: 'Try loading again' }))
+    expect(await screen.findByText('No sent donation requests yet.')).toBeInTheDocument()
+  })
+
   it('sends an exchange request with one owned available item', async () => {
     vi.mocked(api.refreshBrowserSession).mockResolvedValue({ accessToken: 'restored', accessTokenExpiresAt: expiresLater() })
     vi.mocked(itemsApi.getListing).mockResolvedValue({ ...listing, ownerId: 'neighbor', listingType: 'Exchange' })
@@ -971,6 +1022,22 @@ describe('item discovery and listing management', () => {
     await user.click(await screen.findByRole('button', { name: 'Confirm swap' }))
     expect(exchangesApi.changeExchangeRequest).toHaveBeenCalledWith('restored', 'exchange-1', 'confirm')
     expect(await screen.findByText('You confirmed; waiting for the other member')).toBeInTheDocument()
+  })
+
+  it('retries exchange requests without leaving endless loading after a read failure', async () => {
+    vi.mocked(api.refreshBrowserSession).mockResolvedValue({ accessToken: 'restored', accessTokenExpiresAt: expiresLater() })
+    const emptyPage = { items: [], page: 1, pageSize: 20, totalCount: 0 }
+    vi.mocked(exchangesApi.getExchangeRequests).mockImplementation(async (_token, direction) => {
+      if (direction === 'incoming') throw new Error('Network unavailable')
+      return emptyPage
+    })
+    const user = open('/exchanges')
+
+    expect(await screen.findByText('Exchange requests could not be loaded.')).toBeInTheDocument()
+    expect(screen.queryByText('Loading requests…')).not.toBeInTheDocument()
+    vi.mocked(exchangesApi.getExchangeRequests).mockResolvedValue(emptyPage)
+    await user.click(screen.getByRole('button', { name: 'Try loading again' }))
+    expect(await screen.findByText('No sent exchange requests yet.')).toBeInTheDocument()
   })
 
   it('shows a request dot and a bottom-right activity message without a refresh', async () => {

@@ -6,5 +6,6 @@
   <Project Path="ShareCircle.API/ShareCircle.API.csproj" />
   <Project Path="ShareCircle.Application/ShareCircle.Application.csproj" />
   <Project Path="ShareCircle.Domain/ShareCircle.Domain.csproj" />
+  <Project Path="ShareCircle.DemoProvisioner/ShareCircle.DemoProvisioner.csproj" />
   <Project Path="ShareCircle.Infrastructure/ShareCircle.Infrastructure.csproj" />
 </Solution>

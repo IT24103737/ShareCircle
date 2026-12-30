@@ -20,17 +20,20 @@ public class AuthController : ControllerBase
     private readonly IOnboardingSessionService _onboarding;
     private readonly IAccountVerificationService _verification;
     private readonly IRefreshSessionService _refreshSessions;
+    private readonly IHostEnvironment _environment;
 
     public AuthController(
         IAuthService authService,
         IOnboardingSessionService onboarding,
         IAccountVerificationService verification,
-        IRefreshSessionService refreshSessions)
+        IRefreshSessionService refreshSessions,
+        IHostEnvironment environment)
     {
         _authService = authService;
         _onboarding = onboarding;
         _verification = verification;
         _refreshSessions = refreshSessions;
+        _environment = environment;
     }
 
     [AllowAnonymous]
@@ -38,6 +41,10 @@ public class AuthController : ControllerBase
     public async Task<IActionResult> Register(
         [FromBody] RegisterRequest request)
     {
+        if (_environment.IsProduction())
+            return StatusCode(StatusCodes.Status403Forbidden,
+                new { Message = "Registration is closed for this private demo." });
+
         var response =
             await _authService.RegisterAsync(request);
 

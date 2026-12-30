@@ -27,29 +27,33 @@
 
 ## Borrowing Workflow
 
-The first implemented slice supports `Pending`, `Approved`, `Declined`, and
-`Cancelled` requests. An approved request reserves a date range. The planned
-physical handover and return states below are later work.
+Borrowing requests support `Pending`, `Approved`, `Declined`, `Cancelled`, and
+`Completed`. Approval creates a reserved borrowing transaction and protects
+its half-open date range against overlapping approvals in PostgreSQL.
 
 Pending -> Approved -> Reserved -> Active -> ReturnPending -> Completed
 
-Requests may also be rejected, cancelled or expired according
-to their current state.
-
-The planned transaction will be created and completed through the handover
-and return workflow in a later batch.
+The owner and borrower confirm physical handover in order. The borrower then
+starts the return, and the owner confirms it. Pending requests can be declined
+or cancelled. Approved reservations can be cancelled before borrower receipt.
+New requests and approvals are blocked while an item is physically on loan or
+its return is pending. Handover and return can also use short-lived, single-use
+QR codes. Both participants can submit separate condition reports after return.
 
 ## Donation Workflow
 
 Pending -> Approved -> Completed
 
-Requests may also be rejected or cancelled before completion.
+The owner confirms handover before the recipient confirms receipt. Requests
+may also be declined or cancelled before completion.
 
 ## Exchange Workflow
 
-Pending -> Accepted -> AwaitingConfirmation -> Completed
+Pending -> Approved -> Completed
 
-Both participants must confirm the exchange.
+Both participants must confirm the physical swap. A pending request can be
+declined or cancelled; an approved request can be cancelled before either
+participant confirms.
 
 ## Authorization
 
@@ -63,6 +67,6 @@ and appropriate concurrency protection.
 
 ## Status
 
-The initial borrowing request rules, ownership checks, and overlap prevention
-are implemented and covered by PostgreSQL integration tests. Donation,
-exchange, handover, return, and review rules remain pending.
+Borrowing, donation, exchange, handover, return, and review rules are
+implemented and covered by PostgreSQL integration tests. The code and EF Core
+migrations are the source of truth for the exact constraints and transitions.

@@ -14,7 +14,7 @@ The `AddCommunityItemRequests` migration adds a separate table linked to the exi
 
 ## Try it locally
 
-1. Restart the API so it applies the new migration at startup. Keep the PostgreSQL container running; do not reset its volume.
+1. If the development database does not yet have `AddCommunityItemRequests`, apply migrations explicitly with `dotnet ef database update --project backend/ShareCircle.Infrastructure/ShareCircle.Infrastructure.csproj --startup-project backend/ShareCircle.API/ShareCircle.API.csproj -- --environment Development`. Then restart the API. Keep the PostgreSQL container running; do not reset its volume.
 2. Open the frontend and select **Community needs** in the navigation.
 3. Browse as a visitor, then log in and post a request using a category, item name, description, and city. Avoid contact details in the text.
 4. Search for that item. Use **Close request** to remove it from public results, then **Reopen request** to show it again.

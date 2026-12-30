@@ -40,7 +40,7 @@ export function HomePage() {
     { title: 'Borrowing requests', label: 'Borrow with a clear plan', description: 'Choose an item, request the dates you need it, and let the owner respond. Follow the handover and return together.', image: '/features/requests.webp', alt: 'Neighbors handing over a cordless drill in its case', link: authenticated ? '/borrowing' : '/listings?listingType=Borrow', action: authenticated ? 'View borrowing requests' : 'Find something to borrow' },
     { title: 'Exchanges', label: 'Trade what you have for what you need', description: 'Offer one of your listed items for another member’s item. Both members review the swap and confirm it after exchanging.', image: '/features/exchanges.webp', alt: 'Neighbors exchanging a projector and cookbooks', link: '/listings?listingType=Exchange', action: 'Browse exchanges' },
     { title: 'Donations', label: 'Give useful things a new home', description: 'List something you no longer need, or request an item a neighbor is giving away. The owner chooses who receives it.', image: '/features/donations.webp', alt: 'A neighbor giving a child’s bicycle to a family', link: '/listings?listingType=Donate', action: 'Browse donations' },
-    { title: 'Messages', label: 'Agree on the details privately', description: 'Ask questions, coordinate a meeting, and keep the conversation in ShareCircle before completing a request.', image: '/features/messages.webp', alt: 'Two neighbors messaging about a shared household tool', link: authenticated ? '/messages' : '/register', action: authenticated ? 'Open messages' : 'Join the conversation' },
+    { title: 'Messages', label: 'Agree on the details privately', description: 'Ask questions, coordinate a meeting, and keep the conversation in ShareCircle before completing a request.', image: '/features/messages.webp', alt: 'Two neighbors messaging about a shared household tool', link: authenticated ? '/messages' : import.meta.env.PROD ? '/login' : '/register', action: authenticated ? 'Open messages' : import.meta.env.PROD ? 'Log in to message' : 'Join the conversation' },
   ]
 
   return (
@@ -54,7 +54,7 @@ export function HomePage() {
           {authenticated ? <Link className="header-link" to="/dashboard">Dashboard</Link> : (
             <>
               <Link className="header-link" to="/login">Log in</Link>
-              <Link className="button button-outline" to="/register">Join ShareCircle</Link>
+              {!import.meta.env.PROD && <Link className="button button-outline" to="/register">Join ShareCircle</Link>}
             </>
           )}
         </nav>
@@ -64,8 +64,8 @@ export function HomePage() {
           <span className="hero-kicker">A more generous way to live</span>
           <h1><span>Share more.</span><br /><em>Waste less.</em></h1>
           <p className="hero-tagline">Borrow, lend, donate, and exchange everyday things with people near you.</p>
-          <div className="hero-actions"><Link className="button button-primary" to={authenticated ? '/dashboard' : '/register'}>
-            {authenticated ? 'Open dashboard' : 'Get started'} <ArrowRight size={19} aria-hidden="true" />
+          <div className="hero-actions"><Link className="button button-primary" to={authenticated ? '/dashboard' : import.meta.env.PROD ? '/login' : '/register'}>
+            {authenticated ? 'Open dashboard' : import.meta.env.PROD ? 'Log in to demo' : 'Get started'} <ArrowRight size={19} aria-hidden="true" />
           </Link>
           <Link className="button button-outline" to="/listings">Browse listings <ArrowRight size={17} aria-hidden="true" /></Link></div>
         </section>

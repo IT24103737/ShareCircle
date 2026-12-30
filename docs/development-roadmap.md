@@ -88,13 +88,16 @@ Subject to core application progress:
 - [x] Community Request Board with offers and admin moderation
 - [x] Digital Condition Passport (public history and separate owner and borrower return reports)
 - [ ] Security review
-- [ ] Automated testing
+- [x] Automated backend and frontend testing for implemented flows
 - [ ] Bug fixing
 - [ ] UI improvements
 
 ## Day 7 - Deployment and Portfolio Preparation
 
-- [ ] Production Docker configuration
+- [x] Portable API and frontend release artifact
+- [x] Private-demo registration closure and one-time test-account tool
+- [x] Production health checks, trusted-proxy configuration, and encrypted persistent keys
+- [ ] Hosting-specific configuration and access control
 - [x] GitHub Actions CI pipeline
 - [ ] Continuous deployment configuration
 - [ ] Frontend deployment
@@ -104,6 +107,11 @@ Subject to core application progress:
 - [ ] API documentation
 - [ ] Final README
 - [ ] Application screenshots
+
+The local demo is in a quality-review phase. A private deployment can use
+prepared test accounts; public registration still needs real email and SMS
+delivery. The remaining Day 6 review and Day 7 hosting items require a final
+desktop and real-phone pass and deployment verification.
 
 ## Completion Criteria
 

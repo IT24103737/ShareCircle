@@ -1,6 +1,7 @@
 .community-filters { display: grid; grid-template-columns: 2fr 1.2fr 1fr auto; gap: 12px; align-items: end; padding: 18px; background: linear-gradient(145deg, var(--surface-raised), var(--surface) 70%); border: 1px solid var(--line); border-radius: 15px; box-shadow: 0 12px 36px #06140e33; }
 .community-filters .button { min-height: 45px; }
 .community-section { margin-top: 42px; padding-top: 28px; border-top: 1px solid var(--line); }
+.community-load-error { display: grid; justify-items: start; gap: 14px; }
 .community-section-header { margin-bottom: 22px; }
 .community-section-header .eyebrow { margin: 0 0 7px; }
 .community-section-header h2 { font-size: clamp(25px, 2.5vw, 31px); margin: 0 0 6px; line-height: 1.2; }

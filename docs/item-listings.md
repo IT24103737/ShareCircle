@@ -82,8 +82,9 @@ chunk structure, and CRC values. It removes metadata chunks before storage.
 The browser converts JPG and WebP files to PNG first. Photo responses use
 `image/png`, `X-Content-Type-Options: nosniff`, and `Cache-Control: no-store`.
 
-This slice supports one cover photo. Availability calendars, transaction
-requests, reviews and ratings, and multiple photo galleries are later work.
+Listings support one cover photo. Borrowing, donation and exchange requests,
+reviews and ratings are implemented in their own feature areas. An availability
+calendar interface and multiple photo galleries are outside the current local demo.
 
 ## Verification
 

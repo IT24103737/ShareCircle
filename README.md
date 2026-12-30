@@ -130,7 +130,9 @@ See the [test and security checks](docs/authentication.md#verification) for the 
 - [Database Design](docs/database/database-design.md)
 - [ER Diagram](docs/database/er-diagram.md)
 - [Development Roadmap](docs/development-roadmap.md)
+- [Deployment Preparation](docs/deployment.md)
 - [Development Log](DEVLOG.md)
+- [Quality Review Checkpoint](docs/quality-review.md)
 
 ## Developer
 

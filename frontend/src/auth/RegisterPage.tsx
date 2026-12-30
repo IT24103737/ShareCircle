@@ -15,6 +15,12 @@ export function RegisterPage() {
   const [errors, setErrors] = useState<string[]>([])
   const from = returnPath(location.state)
 
+  if (import.meta.env.PROD) {
+    return <AuthLayout title="Registration is closed" description="This private demo uses prepared test accounts.">
+      <p className="auth-footer"><Link className="text-link" to="/login" state={{ from }}>Log in with a demo account</Link></p>
+    </AuthLayout>
+  }
+
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
     const data = new FormData(event.currentTarget)

@@ -93,10 +93,10 @@ export function ListingCard({ listing, owner = false }: { listing: Listing; owne
   </article>
 }
 
-export function PageNav({ current, total, pageSize, href }: { current: number; total: number; pageSize: number; href: (page: number) => string }) {
+export function PageNav({ current, total, pageSize, href, ariaLabel = 'Listing pages' }: { current: number; total: number; pageSize: number; href: (page: number) => string; ariaLabel?: string }) {
   const pages = Math.ceil(total / pageSize)
   if (pages <= 1) return null
-  return <nav aria-label="Listing pages" className="listing-pages">
+  return <nav aria-label={ariaLabel} className="listing-pages">
     {current > 1 && <Link className="button button-outline" to={href(current - 1)}>Previous</Link>}
     <span>Page {current} of {pages}</span>
     {current < pages && <Link className="button button-outline" to={href(current + 1)}>Next</Link>}

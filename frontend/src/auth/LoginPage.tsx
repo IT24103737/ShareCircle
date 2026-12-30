@@ -57,7 +57,7 @@ export function LoginPage() {
           </button>
         </fieldset>
       </form>
-      <p className="auth-footer">New to ShareCircle? <Link className="text-link" to="/register" state={{ from }}>Create an account</Link></p>
+      {!import.meta.env.PROD && <p className="auth-footer">New to ShareCircle? <Link className="text-link" to="/register" state={{ from }}>Create an account</Link></p>}
     </AuthLayout>
   )
 }

@@ -127,7 +127,7 @@ export function BorrowingPage() {
         <RequestCard key={item.id} request={item} direction={direction} busy={busyId === item.id} act={act} reportCondition={reportCondition} />)}</div>
         : <p className="listing-empty">No {group.toLowerCase()} requests.</p>)}
       {page && <PageNav current={page.page} total={page.totalCount} pageSize={page.pageSize}
-        href={pageHref} />}
+        href={pageHref} ariaLabel="Borrowing request pages" />}
     </section>
   }
 
