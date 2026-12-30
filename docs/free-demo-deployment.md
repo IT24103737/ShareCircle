@@ -1,15 +1,17 @@
 # Free private portfolio demo: Render and Neon
 
 This route uses a Render **Free Docker web service** for the API and built React
-app, and a Neon **Free PostgreSQL** project. Neither provider requires a payment
-card for these free plans. The Render service sleeps after 15 idle minutes and
-can take about a minute to wake. Its filesystem is ephemeral. Neon Free has
+app, and a Neon **Free PostgreSQL** project. The Render service sleeps after
+15 idle minutes and can take about a minute to wake. Its filesystem is ephemeral. Neon Free has
 usage and storage limits; check the current limits before creating the project.
 
 The Neon Free project named `ShareCircle` exists in `aws-ap-southeast-1` with
 an empty PostgreSQL 18 `production` branch and `neondb` database. The Render
-workspace `My Workspace` exists but has no service. The hosted schema,
-production secrets, and deployment are not configured. Do not put real
+workspace `My Workspace` exists but has no service. Render Blueprint planning
+currently returns `need_payment_info` for this workspace, even with the `free`
+service plan. No Render service has been created. Resolve this account
+requirement in Render or choose another free host before deployment. The hosted
+schema, production secrets, and deployment are not configured. Do not put real
 credentials in Git, the Docker image, screenshots, or chat.
 
 ## 1. Check the release before creating cloud resources
