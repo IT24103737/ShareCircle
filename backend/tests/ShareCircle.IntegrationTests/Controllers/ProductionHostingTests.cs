@@ -39,20 +39,36 @@ public sealed class ProductionHostingTests
             ["Jwt:Audience"] = "ShareCircle.Client",
             ["Jwt:AccessTokenExpirationMinutes"] = "15",
             ["Jwt:RefreshTokenExpirationDays"] = "7",
-            ["AllowedHosts"] = "localhost",
+            ["AllowedHosts"] = "*",
+            ["RENDER"] = "true",
+            ["RENDER_EXTERNAL_HOSTNAME"] = "sharecircle-test.onrender.com",
             ["Identity:SeedRoles"] = "false",
             ["DataProtection:KeysPath"] = keys.FullName,
             ["DataProtection:CertificatePath"] = certificatePath,
-            ["DataProtection:CertificatePassword"] = certificatePassword
+            ["DataProtection:CertificatePassword"] = certificatePassword,
+            ["DemoAccess:Passphrase"] = "an-invited-visitor-test-passphrase"
         };
 
         using var factory = new PrivateDemoFactory(root.FullName, settings);
         using var client = factory.CreateClient(new WebApplicationFactoryClientOptions
         {
-            BaseAddress = new Uri("https://localhost"),
+            BaseAddress = new Uri("https://sharecircle-test.onrender.com"),
             AllowAutoRedirect = false
         });
 
+        Assert.Equal(HttpStatusCode.Redirect, (await client.GetAsync("/")).StatusCode);
+        Assert.Equal(HttpStatusCode.Unauthorized, (await client.GetAsync("/api/nonexistent")).StatusCode);
+        Assert.Contains("Demo passphrase", await client.GetStringAsync("/demo-access"));
+        Assert.Equal(HttpStatusCode.Unauthorized, (await client.PostAsync("/demo-access",
+            new FormUrlEncodedContent(new Dictionary<string, string>
+            {
+                ["passphrase"] = "incorrect"
+            }))).StatusCode);
+        Assert.Equal(HttpStatusCode.Redirect, (await client.PostAsync("/demo-access",
+            new FormUrlEncodedContent(new Dictionary<string, string>
+            {
+                ["passphrase"] = "an-invited-visitor-test-passphrase"
+            }))).StatusCode);
         Assert.Contains("ShareCircle test entry", await client.GetStringAsync("/"));
         Assert.Contains("ShareCircle test entry", await client.GetStringAsync("/listings/item-1"));
         Assert.Equal(HttpStatusCode.NotFound, (await client.GetAsync("/api/nonexistent")).StatusCode);

@@ -10,6 +10,8 @@ public class DatabaseFixture : IAsyncLifetime
 {
     private readonly string _connectionString;
 
+    public string ConnectionString => _connectionString;
+
     public DatabaseFixture()
     {
         var configuration = new ConfigurationBuilder()

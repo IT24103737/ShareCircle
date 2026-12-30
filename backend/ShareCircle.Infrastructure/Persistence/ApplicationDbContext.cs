@@ -1,5 +1,6 @@
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Identity.EntityFrameworkCore;
+using Microsoft.AspNetCore.DataProtection.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore;
 using ShareCircle.Domain.Entities;
 using ShareCircle.Infrastructure.Identity;
@@ -7,7 +8,7 @@ using ShareCircle.Infrastructure.Identity;
 namespace ShareCircle.Infrastructure.Persistence;
 
 public class ApplicationDbContext
-    : IdentityDbContext<ApplicationUser, IdentityRole<Guid>, Guid>
+    : IdentityDbContext<ApplicationUser, IdentityRole<Guid>, Guid>, IDataProtectionKeyContext
 {
     public ApplicationDbContext(
         DbContextOptions<ApplicationDbContext> options)
@@ -17,6 +18,8 @@ public class ApplicationDbContext
 
     public DbSet<VerificationChallenge> VerificationChallenges
         => Set<VerificationChallenge>();
+
+    public DbSet<DataProtectionKey> DataProtectionKeys => Set<DataProtectionKey>();
 
         public DbSet<OnboardingSession> OnboardingSessions
     => Set<OnboardingSession>();

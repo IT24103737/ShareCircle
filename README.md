@@ -131,6 +131,7 @@ See the [test and security checks](docs/authentication.md#verification) for the 
 - [ER Diagram](docs/database/er-diagram.md)
 - [Development Roadmap](docs/development-roadmap.md)
 - [Deployment Preparation](docs/deployment.md)
+- [Free Render and Neon Demo](docs/free-demo-deployment.md)
 - [Development Log](DEVLOG.md)
 - [Quality Review Checkpoint](docs/quality-review.md)
 

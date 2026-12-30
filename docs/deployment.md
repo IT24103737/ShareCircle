@@ -1,8 +1,9 @@
 # Deployment preparation
 
 ShareCircle is a local demo until the checks below pass for a release artifact and
-the chosen hosting environment. No production account, domain, or delivery
-provider is configured in this repository.
+the chosen hosting environment. No deployed service, domain, or delivery
+provider is configured yet. For the no-payment route, see
+[Free Render and Neon demo](free-demo-deployment.md).
 
 ## Release shape
 
@@ -43,12 +44,15 @@ Secrets. Use a new database and independent keys for the hosted environment.
 
 | Setting | Purpose |
 |---|---|
-| `AllowedHosts` | Exact public host name; `*` is rejected in Production. |
+| `AllowedHosts` | Exact public host name; `*` is rejected in Production. On Render, the exact `RENDER_EXTERNAL_HOSTNAME` is used when this remains unset or `*`. |
 | `ConnectionStrings__DefaultConnection` | Hosted PostgreSQL connection. |
 | `Jwt__SecretKey`, `Otp__SecretKey` | Independent production signing keys. |
 | `Identity__SeedRoles` | Seed the `User` and `Admin` roles on first start. This does not create an administrator account. |
-| `DataProtection__KeysPath` | Existing, persistent, access-controlled absolute directory shared by all API instances. |
-| `DataProtection__CertificatePath`, `DataProtection__CertificatePassword` | Mounted PFX certificate and protected password used to encrypt the key ring at rest. Keep the certificate and old keys available across releases and plan certificate rotation. |
+| `DataProtection__Storage` | `FileSystem` (default) or `Database`; choose `Database` for ephemeral hosts such as Render Free. Apply its migration before starting the API. |
+| `DataProtection__KeysPath` | Existing, persistent, access-controlled absolute directory when using `FileSystem`. |
+| `DataProtection__CertificatePath` or `DataProtection__CertificateBase64`, plus `DataProtection__CertificatePassword` | PFX certificate and protected password used to encrypt the key ring at rest. Keep the certificate and old keys available across releases and plan certificate rotation. |
+| `DemoAccess__Passphrase` | Random secret of at least 24 characters for the private demo entry gate. The gate is enabled by default in Production. |
+| `DemoAccess__Enabled` | Set to `false` only for a separately reviewed public launch. |
 | `ReverseProxy__KnownProxies__0` | IP address of a trusted TLS-terminating proxy; add further numbered values only for actual proxies. |
 | `Email__Host`, `Email__Port`, `Email__SenderEmail`, `Email__SenderName`, `Email__Username`, `Email__Password`, `Email__UseStartTls` | Real authenticated SMTP delivery. Local Mailpit settings are development-only. |
 
@@ -60,8 +64,9 @@ readiness before routing traffic. Never expose the database publicly.
 
 Phone verification still uses `DevelopmentSmsService`, which refuses to send
 outside Development. The Production API refuses registration, and the
-production frontend hides its sign-up actions. A private demo needs
-hosting-level access control and prepared verified test accounts. A future
+production frontend hides its sign-up actions. The Production demo entry gate
+requires a passphrase before serving the site or API, except readiness and
+liveness checks. A private demo also needs prepared verified test accounts. A future
 public release needs a chosen SMS provider, actual email deliverability, and
 a reviewed change to enable registration. The current recovery email queue
 and auth rate limits live in one API process, so use a single instance for a

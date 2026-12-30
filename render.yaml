@@ -1,0 +1,28 @@
+services:
+  - type: web
+    name: sharecircle-portfolio-demo-it24103737
+    runtime: docker
+    plan: free
+    region: singapore
+    branch: feature/borrowing
+    autoDeployTrigger: off
+    dockerfilePath: ./Dockerfile
+    dockerContext: .
+    healthCheckPath: /health/ready
+    envVars:
+      - key: ConnectionStrings__DefaultConnection
+        sync: false
+      - key: Jwt__SecretKey
+        generateValue: true
+      - key: Otp__SecretKey
+        generateValue: true
+      - key: Identity__SeedRoles
+        value: "true"
+      - key: DataProtection__Storage
+        value: Database
+      - key: DataProtection__CertificateBase64
+        sync: false
+      - key: DataProtection__CertificatePassword
+        sync: false
+      - key: DemoAccess__Passphrase
+        sync: false
