@@ -63,14 +63,14 @@ namespace ShareCircle.Infrastructure.Persistence.Migrations
 
             // UUID equality needs btree_gist. The exclusion constraint serializes
             // conflicting approvals across concurrent API processes.
-            migrationBuilder.Sql("CREATE EXTENSION IF NOT EXISTS btree_gist");
+            migrationBuilder.Sql("CREATE EXTENSION IF NOT EXISTS btree_gist;");
             migrationBuilder.Sql("""
                 ALTER TABLE "BorrowRequests"
                 ADD CONSTRAINT "EX_BorrowRequests_ApprovedDateRange"
                 EXCLUDE USING gist (
                     "ListingId" WITH =,
                     daterange("StartDate", "EndDate", '[)') WITH &&
-                ) WHERE ("Status" = 'Approved')
+                ) WHERE ("Status" = 'Approved');
                 """);
         }
 

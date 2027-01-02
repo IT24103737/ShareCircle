@@ -74,7 +74,7 @@ namespace ShareCircle.Infrastructure.Persistence.Migrations
                        'Reserved', request."UpdatedAt", request."UpdatedAt"
                 FROM "BorrowRequests" AS request
                 JOIN "ItemListings" AS listing ON listing."Id" = request."ListingId"
-                WHERE request."Status" = 'Approved'
+                WHERE request."Status" = 'Approved';
                 """);
         }
 
